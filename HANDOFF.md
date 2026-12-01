@@ -24,7 +24,12 @@
   `c97fcb7c…`（已装机；回环修复版，二次冒烟通过）。
 - **门禁**：补丁 155/0；resfile-core-zip / assert-core-entrypoints / assert-resfile-sync / parity /
   compat-drift(167/167) / arch-check / dead-code / feature-wiring / doc-refs 全部 exit=0。
-- **发布（待上传）**：GitHub / AtomGit release `v1.1.14` + `whale-unsigned.hap`（上传后补读数）。
+- **发布（2026-12-01，已上传并核对）**：
+  - GitHub <https://github.com/fufay/whale/releases/tag/v1.1.14> —— release id 464907151，资产 id 817804055，
+    351,773,102 B，`digest: sha256:7612b618…` 与本地逐位一致；
+  - AtomGit <https://atomgit.com/Kevin911/whale/releases/tag/v1.1.14> —— 资产 id 387111，351,773,102 B，
+    `digest: sha256:7612b618…` 与本地逐位一致；
+  - 源码已推两端 `main`（`f51c52d..3e5d3c2`）；README 下载表已指向 v1.1.14。
 
 ## 0.17 2026-12-01：核心升级 `0.2.3-alpha.2+whale.3` → **`0.2.3-alpha.3+whale.1`** + 语音只走官方云端
 
