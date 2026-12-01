@@ -38,9 +38,8 @@
  * 兜底只在"这次 pack-core 真的跑到那一步"时才有意义 —— 拿旧树/半成品树出包、
  * 上游改版导致待替换片段漂移、补丁被后来者改坏，仓库层都不会红。本门禁一并管起来。
  *
- *   · `patchVoiceInputNativeCapture()`（tools/pack-core.mjs:421-566）→ `DSHM_NATIVE_CAPTURE`
- *   · `patchVoiceInputNoiseSuppression()`（:568-629）→ `DSHM_ECHO_CANCELLATION_OFF` / `DSHM_NOISE_SUPPRESSION_OFF`
- *   · `patchSensevoiceForHms()`（:725-795）→ `DSHM_HMS_PROVIDER`
+ *   · （2026-12-01 撤除）语音三补丁（原生采集 / AEC+降噪 / SenseVoice→HMS provider）：
+ *     端侧语音改为官方云端 ASR/TTS，DSHM 的本地识别链已整条删除，补丁与门禁同步移除。
  *   · `embedProfile()`（:797-805）+ `embedDshmToolPackages()`（:974-1042）→ `DSHM_PUBLIC_DOWNLOAD`
  *   · `patchLinkForSandbox()`（:1904-1983）→ `DSHM_LINK_SANDBOX`
  *   · `patchCredentialsOwnerCheck()`（:2003-2027）→ `DSHM_CREDENTIALS_MODE_EXEMPT`
@@ -252,8 +251,6 @@ const PROFILE_PNPM_PATCHED = 'dshmPnpm.bridgeRunProfilePnpm(args, {';
  */
 
 /* 组 1/2 的目标文件（同一文件的三个注入函数共用） */
-const VOICE_CLIENT = 'node_modules/@deepseek-ai/dsh-experimental-client-ui-voice-input/lib/client.js';
-const SENSE_LIB = 'node_modules/@deepseek-ai/dsh-experimental-speech-to-text-sensevoice/lib/index.js';
 const SESSION_LIB = 'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js';
 const CRED_LIB = 'node_modules/@deepseek-ai/dsh-credentials-local/lib/index.js';
 const APP_BOOT_MAIN = 'node_modules/@deepseek-ai/dsh-app-boot/lib/index.js';
@@ -441,20 +438,6 @@ function appBootReadonlyStructural(text) {
  *      记着真实事故：追加到文件末尾 ⇒ `Recording` 不在作用域 ⇒ 覆盖静默失效；
  *   ② 只能有 **1 份** —— 两份 start/stop 覆盖会互相包裹，行为不可预测。
  */
-function nativeCaptureStructural(text) {
-  const fails = [];
-  const iMark = text.lastIndexOf('DSHM_NATIVE_CAPTURE@');
-  // 2026-11-12（0.2.2-rc.2）：压缩产物里 factory 出口是 `return module.exports}`（无分号）
-  const iExit = text.lastIndexOf('return module.exports');
-  if (iMark < 0 || iExit < 0 || iMark > iExit) {
-    fails.push('注入段不在 module factory 内（`return module.exports` 之前）—— 2026-10 的历史事故形态：'
-      + '追加到文件末尾会让 `Recording` 不在作用域、覆盖静默失效（真机 diag-native 永远为空）');
-  }
-  const n = countOf(text, 'const origStart = Recording.prototype.start;');
-  if (n !== 1) fails.push(`覆盖段出现 ${n} 次（规定 1 次）—— 重复注入会出现两份 start/stop 覆盖`);
-  return fails;
-}
-
 /* ═══════════ ⑤ 第二轮扩容（2026-10-05）：6 个"只有 die() 兜底"的打包步骤 ═══════════
  *
  * 路径一律**树根相对**（`node_modules/...`、`profiles/...`、`dshm-core.json`），
@@ -714,75 +697,6 @@ function addonFlockStructural(text) {
 }
 
 const INJECTED_PATCHES = [
-  /* ── ① 语音 · 原生采集（追加式） ── */
-  {
-    key: '语音原生采集',
-    fn: 'patchVoiceInputNativeCapture()',
-    note: 'pack-core.mjs:421-566；标记名与上表一致（DSHM_NATIVE_CAPTURE），但注入是**追加式**：'
-      + '上游原文没有被替换，反向判据因此是"上游未注入形态不得残留"（见 nativeCaptureStructural）。',
-    sites: [{
-      rel: VOICE_CLIENT,
-      markers: [['DSHM_NATIVE_CAPTURE', 1]],
-      forward: [
-        ['/* DSHM_NATIVE_CAPTURE@v3-permission-window: ', '注入段头（v3 版本标记；版本不符时 pack-core 会先删旧段）'],
-        ['const origAmplitude = Recording.prototype.amplitude;', 'amplitude 覆盖（原生 RMS 频谱，否则波形柱恒为最小）'],
-        ['const origStart = Recording.prototype.start;', 'start 覆盖（改用 startNativeCapture 桥）'],
-        ['const origStop = Recording.prototype.stop;', 'stop 覆盖（取 takeNativeCapture 的 WAV）'],
-        ['while (Date.now() - t0 < 15000) {', '15 秒首次授权等待窗口（3 秒会在用户看弹框时就超时）'],
-        ['if (st.indexOf(\'"phase":"error\') >= 0) { throw new RecordingError("interrupted"); }', '原生采集错误相位 → RecordingError(interrupted)'],
-      ],
-      reverse: [],
-      structural: nativeCaptureStructural,
-    }],
-  },
-
-  /* ── ② 语音 · 录音约束（AEC / 降噪，替换式） ── */
-  {
-    key: '语音录音约束',
-    fn: 'patchVoiceInputNoiseSuppression()',
-    note: 'pack-core.mjs:568-629；两个标记都在（与上表一致）。反向判据 = 两个**被 replace 的锚点原文**，'
-      + '实测上游各只出现 1 次、打补丁后 0 次（不是"任何 AEC 语句不许出现"）。',
-    sites: [{
-      rel: VOICE_CLIENT,
-      markers: [['DSHM_ECHO_CANCELLATION_OFF', 1], ['DSHM_NOISE_SUPPRESSION_OFF', 1]],
-      forward: [
-        ['echoCancellation: false /* DSHM_ECHO_CANCELLATION_OFF', 'AEC 关闭（识别率崩的根因修复）'],
-        ['noiseSuppression: false /* DSHM_NOISE_SUPPRESSION_OFF', '降噪关闭（非根因，顺带处理）'],
-      ],
-      reverse: [
-        ['echoCancellation: true', 'pack-core.mjs:585 的 beforeAec（被 replace 掉的锚点原文）'],
-        ['noiseSuppression: true', 'pack-core.mjs:608 的 beforeNs（被 replace 掉的锚点原文）'],
-      ],
-    }],
-  },
-
-  /* ── ③ 语音 · HMS provider（替换式 + 两个 cpSync 产物） ── */
-  {
-    key: 'HMS 语音 provider',
-    fn: 'patchSensevoiceForHms()',
-    note: 'pack-core.mjs:725-795；标记名与上表一致。除导出语句替换外还会 cpSync 两个文件进包，'
-      + '一并断言存在且与仓库源逐字节一致（mirrors）。',
-    sites: [{
-      rel: SENSE_LIB,
-      markers: [['DSHM_HMS_PROVIDER', 1]],
-      forward: [
-        ['import { hmsApply, hmsProviderInject } from "./hms-provider.js";', '顶部相对 import（不经 bare 包表 ⇒ 必然可解析）'],
-        ['export { Config, hmsApply as apply, hmsProviderInject as inject, name };', '导出重写为 HMS 实现（插件形状不变）'],
-      ],
-      reverse: [
-        ['export { Config, apply, inject, name };', 'pack-core.mjs:786 的 before（被 replace 掉的上游导出语句）'],
-      ],
-    }],
-    present: [
-      ['node_modules/@deepseek-ai/dsh-experimental-speech-to-text-sensevoice/lib/hms-provider.js', '注入的实现本体'],
-      ['node_modules/@deepseek-ai/dsh-experimental-speech-to-text-sensevoice/speech-models/index.js', 'provider 无条件 import 的在线下载器'],
-    ],
-    mirrors: [
-      ['node_modules/@deepseek-ai/dsh-experimental-speech-to-text-sensevoice/lib/hms-provider.js', 'hostcore/speech-provider/index.js'],
-      ['node_modules/@deepseek-ai/dsh-experimental-speech-to-text-sensevoice/speech-models/index.js', 'hostcore/speech-models/index.js'],
-    ],
-  },
-
   /* ── ④ 端侧 profile（整目录拷贝） ── */
   {
     key: '端侧 profile',
@@ -1656,7 +1570,7 @@ function runGuard() {
     process.exit(3);
   }
   const { notes, fails } = audit(CORE);
-  console.log('════════ 核心树端侧补丁门禁（23 处注入 + 1 处撤除守卫：资源地址装甲 · PDF Map · 终端 openharmony · 语音原生采集 · 录音约束 · HMS provider · profile/自带插件 · session link · 凭据 660 · preset workflow · app-boot 只读 stack · 市场宿主桥 · profile 包通道 · fs-local link · attachment link · attachment 失败 cause · Origin 列表 · sharp 调度器 · system 平台包 · 端侧 preset · 平台别名 · 树内清单 · 远程连接面板 · 撤除守卫[DSHM_DOC_LOAD_DEDUP 不得复活]） ════════');
+  console.log('════════ 核心树端侧补丁门禁（20 处注入 + 1 处撤除守卫：资源地址装甲 · PDF Map · 终端 openharmony · 语音原生采集 · 录音约束 · HMS provider · profile/自带插件 · session link · 凭据 660 · preset workflow · app-boot 只读 stack · 市场宿主桥 · profile 包通道 · fs-local link · attachment link · attachment 失败 cause · Origin 列表 · sharp 调度器 · system 平台包 · 端侧 preset · 平台别名 · 树内清单 · 远程连接面板 · 撤除守卫[DSHM_DOC_LOAD_DEDUP 不得复活]） ════════');
   console.log(`核心树：${CORE}`);
   for (const n of notes) console.log(n);
   if (fails.length > 0) {
@@ -1665,7 +1579,7 @@ function runGuard() {
     console.log(`\nRESULT: ${notes.length} passed, ${fails.length} failed`);
     process.exit(1);
   }
-  console.log(`\nRESULT: ${notes.length} passed, 0 failed —— 23 处端侧注入补丁都在树里，且上游原文/未注入形态均已消失`
+  console.log(`\nRESULT: ${notes.length} passed, 0 failed —— 20 处端侧注入补丁都在树里，且上游原文/未注入形态均已消失`
     + '；另有 1 处**撤除守卫**（`DSHM_DOC_LOAD_DEDUP` 已于 coreVersion +dshm.6 撤除 ⇒ 标记必须 0 处、上游原文形态必须已恢复）。'
     + '（树内清单 dshm-core.json 是生成物，只按形状判：存在 + 字段/类型 + 配方一致 + 内部一致）。');
 }
@@ -1866,16 +1780,6 @@ function selfTest() {
       },
       /* ── M6-M8：④ 段「插入型」补丁的结构反向判据 —— 只把"上游未注入形态"塞回去，
        *          所有正向标记与片段判据一个都没动（`only` 断言失败项**全部**来自结构判据） ── */
-      {
-        name: 'M6 原生采集叠加段被移到 module factory **之外**（标记与片段全在）→ 结构反向单独红',
-        run: () => mutateTree(VOICE_CLIENT, (t) => {
-          const start = t.indexOf('/* DSHM_NATIVE_CAPTURE@');
-          const end = t.indexOf('})();', start) + '})();'.length;
-          return t.slice(0, start) + t.slice(end) + '\n' + t.slice(start, end);
-        }),
-        expect: /注入段不在 module factory 内/,
-        only: /注入段不在 module factory 内/,
-      },
       {
         name: 'M7 preset 里 workflow-ptc 被"取消禁用"（注释与标记全在）→ 结构反向单独红',
         run: () => mutateTree(`${PRESET_DIR}/standard.patch.yml`,

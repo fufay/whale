@@ -3,12 +3,48 @@
 > **这是当前状态，不是规则。** 规则看 `AGENTS.md`；决策看 `DECISIONS.md`；细节看 `docs/README.md`。
 > 每次开工先读本文件，收尾必须更新本文件。目标 1–2 页，不写过程流水账。
 
-**最后更新**：2026-11-24
+**最后更新**：2026-12-01
 **仓库**：`Common/whale` · 分支 `main` · 本次 HEAD 以 `git log` 为准（历史已压缩为「自足单体提交 + 后续修复提交」，不再是 §2 记录的 10-24 那批短哈希）
 **工作树**：`git status` 为准；`hostcore/**` 有改动时须 `place-host-app` 同步（本轮未动 hostcore）
-**核心树口径**：以 `hostcore/core-recipe.json` 为准，当前读数 **`0.2.3-alpha.2+whale.3`**（2026-11-24 启用官方「远程连接」：Host 绑局域网 + 恢复设置节，见 §0.15；上一版 `+whale.2` 见 §0.14）
+**核心树口径**：以 `hostcore/core-recipe.json` 为准，当前读数 **`0.2.3-alpha.3+whale.1`**（2026-12-01 换 alpha.3 + 语音只走官方云端，见 §0.17；上一版 `+whale.3` 见 §0.15）
 **运行时口径（2026-11-24 起）**：端侧 Node **v26.13.1**（`libnode.so.147`，modules=147 / V8 14.6），见 §0.13 与 `docs/141`
 **签名口径**：开发包默认用 365 天无 ACL 调试 Profile（`dist/signing/dev-profile/whale-dev-debug.p7b`，见 `docs/125` §八）
+
+## 0.18 2026-12-01：发布 **v1.1.14 / 1010014**（dsh 0.2.3-alpha.3 + 语音只走官方云端 + WebView 回环启动 URL）
+
+- **内容**：§0.17 的全部换核/语音改动，外加 §0.17 冒烟首轮发现的**语音输入不可用**修复（D-028）：
+  WebView 启动 URL 从 Host 广播的局域网地址改写为回环 `http://127.0.0.1:<port>`（安全上下文），
+  `KEY_HOST_URL`/token 持久化与远程连接广播不受影响。ArkTS 无全局 `URL`，解析是手写的。
+- **版本号**：`AppScope/app.json5` → **1.1.14 / 1010014**（本机验证件仍是 vc 1010001，不随发版）。
+- **发布件**：`dist/release/whale-unsigned.hap` **351,773,102 B**，sha256
+  `7612b618f4fa1592390229990ee5ce59ff6803836208fd84896d4e01ad33a4dd`（**120 条目全 STORED、无签名残留**；
+  `module.json` = 1010014 / 1.1.14、`buildMode=release`；内嵌容器 `dsh-core-0.2.3-alpha.3+whale.1` sha
+  `05e47ba5…` 与 dist/core 一致；旧件备份 `dist/release/whale-unsigned.hap.1.1.13-bak`）。
+- **本机验证件**：`dist/signing/dev-profile/whale-verify-1.1.13-vc1010001.hap` 357,333,536 B sha
+  `c97fcb7c…`（已装机；回环修复版，二次冒烟通过）。
+- **门禁**：补丁 155/0；resfile-core-zip / assert-core-entrypoints / assert-resfile-sync / parity /
+  compat-drift(167/167) / arch-check / dead-code / feature-wiring / doc-refs 全部 exit=0。
+- **发布（待上传）**：GitHub / AtomGit release `v1.1.14` + `whale-unsigned.hap`（上传后补读数）。
+
+## 0.17 2026-12-01：核心升级 `0.2.3-alpha.2+whale.3` → **`0.2.3-alpha.3+whale.1`** + 语音只走官方云端
+
+- **范围**：alpha.3 换核；按 D-027 **语音输入/朗读只接 DeepSeek 官方云端 API**（账号计费），删除 DSHM 本地语音链；
+  启用官方 `voice-input`/`read-aloud`/`connectors`/`timeline` 四个 optional bundle。详见 `docs/143`。
+- **预检**：`dist/alpha3-precheck/report.md`（tarball sha256 比对 + 20 处补丁锚点核对，全部命中）；
+  `dsh` 直接依赖 93→96（+connectors/+office-frame-forwarding/+read-aloud-bundle）。
+- **换核**：`coreVersion` → `0.2.3-alpha.3+whale.1`；npm-install（brew node24 + npmmirror，约 3 分钟）→
+  `pack-core --skip-install --place-in-app`；**20 处注入 0 返工**（语音 3 处随本地链删除）。
+- **树体积**：242.4 MB / 18,768 文件（上一版 544.8/57,955；旧树跨轮增量复用导致 nest 未去重）；
+  容器 `dsh-core-0.2.3-alpha.3+whale.1-openharmony-arm64.zip` **80,899,609 B**，sha256
+  `05e47ba5993115bfc8f69f36db59dbcaa85fa44952eed932ac99ca49e83e9e9c`。
+- **写死的删除**：`hostcore/speech-{provider,models}/`、`entry/src/main/ets/speech/`、sherpa HAR 与
+  `libonnxruntime/libsherpa*`（17.4 MB）、`tools/assert-speech-syntax.mjs`、pack-core 3 个语音补丁；
+  profile 删手插 4 行语音 rows、禁用 `speech-to-text-sensevoice`、覆盖默认 provider 为 `deepseek-asr`/`deepseek-tts`。
+- **契约**：166→**167** 端点（+1 `subagents/selectModelByUser`，零形状变化）；`Endpoints.ets`/`CompatIndex` 已更新。
+- **门禁**：补丁 **155/0**；entrypoints/resfile/parity/compat-drift(167/167)/arch/dead-code/native-closure/
+  feature-wiring/office2pdf/ptc×3/skill-sync/cli-shim/resfile-sync 全 exit=0；`check-layout-fixtures` exit=3（缺 CLT env）。
+- **验证件**：`whale-verify-1.1.13-vc1010001.hap`（已 `install -r`；versionName 仍 1.1.13，发版前再升 1.1.14）。
+- **下一步**：→ §0.18（2026-12-01 真机冒烟通过并发 v1.1.14）。
 
 ## 0.16 2026-11-24：发布 **v1.1.13 / 1010013**（Node 26 + 0.2.3-alpha.2 + 远程连接）
 

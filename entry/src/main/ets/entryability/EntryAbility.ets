@@ -43,8 +43,6 @@ import { NodeRuntime } from '../runtime/NodeRuntime';
 import { writeAclJitProbe } from '../runtime/AclProbe';
 // 【一次性探针 2026-10-29】系统字体桥：拿系统中文真实路径并复制到应用目录给 Host 用
 import { setupOffice2pdfFont } from '../runtime/Office2pdfFont';
-// HMS 语音识别桥（ArkTS 侧）：轮询 Host 写的请求文件并调 speechRecognizer
-import { startHmsSpeechBridge } from '../speech/HmsSpeechBridge';
 // 系统托盘（PC 顶栏 / 托盘区状态图标）：运行时挂图标 + 左键唤回主窗（退出用系统自带菜单项）
 import { StatusBarTray } from '../system/StatusBarTray';
 import { emitter } from '@kit.BasicServicesKit';
@@ -330,20 +328,6 @@ export default class EntryAbility extends UIAbility {
     this.autoStartHostForDiagnosis();
     // 【报告 4 ②】整机冷启动通道：轮询 host-exit-mode（与 Host 的 host-stop-request 对称）
     this.startRestartWatcher();
-    /*
-     * HMS 语音识别桥（ArkTS 侧）。与上面的 restart watcher 同一手法：
-     * Host（Node 进程）写请求文件，本侧轮询并执行**只有 ArkTS 才能做**的事
-     * —— 调 `speechRecognizer`（HMOS 系统语音识别）。
-     *
-     * 【为什么必须常驻】`speechRecognizer` 是 ArkTS API，Node 进程调不到；
-     * 而原生层（dshhost.cc）只暴露 startHost/isHostRunning/stopHost，
-     * 没有消息通道。所以用文件队列当桥（项目既有先例且已验证：
-     * host-stop-request / host-exit-mode / install-queue；两侧同 UID、
-     * 同文件系统视图）。Host 侧的 provider 是**被动等**请求的：桥没起来
-     * ⇒ `.req` 无人处理 ⇒ 识别超时。语音按钮是用户随时可能点的动作，
-     * 所以桥必须常驻，不能等到点按钮才起。
-     */
-    startHmsSpeechBridge(this.context.filesDir, this.context);
     // 先于 onWindowStageCreate 发布：窗口标签与「是否主窗」的判断都依赖它
     this.applyLaunchParams(want);
     this.prefs.attach(this.context).then(async () => {
@@ -505,6 +489,98 @@ export default class EntryAbility extends UIAbility {
    *
    * 启动参数给的 Host 优先级更高：那种情况下**不覆盖**用户明确指定的目标。
    */
+  /**
+   * 把 Host 打印的启动 URL 改写成**回环地址**版本（WebView 专用）。
+   *
+   * 【为什么必须改写（2026-12-01 真机事故）】官方 Web 前端的语音输入用
+   * `navigator.mediaDevices.getUserMedia()` 录音；浏览器只在**安全上下文**
+   * （HTTPS，或 localhost/127.0.0.1 这类 potentially trustworthy origin）里
+   * 暴露 `navigator.mediaDevices`。而 alpha.3 起 Host 默认绑**本机局域网 IP**
+   * （远程连接要求），host-ready.json 里的启动 URL 也随之变成
+   * `http://192.168.x.y:<port>/?token=…` ⇒ ArkWeb 加载它时是**非安全上下文**
+   * ⇒ `navigator.mediaDevices === undefined` ⇒ 点麦克风报
+   * 「当前浏览器不支持录音，请使用支持麦克风的浏览器。」（alpha.3 的
+   * `RecordingError("unavailable")`）。
+   *
+   * 【为什么改回环是可靠的】Host 启动时会同时起一条**只监听回环**的 TCP 桥
+   * `127.0.0.1:<port> → <局域网 IP>:<port>`（hostcore/app/main.js 的
+   * `startLoopbackBridge()`，为 ArkTS 就绪探测而建）⇒ WebView 用
+   * `http://127.0.0.1:<port>/?token=…` 能连到同一个 Host；回环是安全上下文，
+   * getUserMedia 恢复可用。远程设备仍走 Host 广播的局域网地址（远程连接面板/
+   * 二维码不受影响：那是 Host 侧 `webApp.getAdvertisedUrl()` 的值）。
+   *
+   * 【只改启动 URL，不改 baseUrl/token 的持久化】`KEY_HOST_URL` 等仍保留真实
+   * 广播地址（设置页/诊断读数看到的是用户实际可达的地址）；WebView 只认
+   * `KEY_HOST_LAUNCH_URL`（见 adoptLocalHost 末尾）。
+   *
+   * @param handleUrl Host 打印的完整 URL（含 `?token=`）
+   * @returns 回环版本；输入不是可解析的 http(s) URL 时原样返回（绝不抛）
+   */
+  private loopbackLaunchUrl(handleUrl: string): string {
+    // 【不要用 `new URL()`】ArkTS 严格模式没有全局 `URL` 构造器（编译期
+    // `Cannot find name 'URL'`，2026-12-01 构建实测）；要用得从 `@kit.ArkTS` 引
+    // `url.URL.parseURL()`。这里只需拆 scheme/authority/path 三段，手写解析更稳
+    // （也不会因为 Host 打印的 URL 带什么怪字符就抛异常）。
+    const schemeEnd: number = handleUrl.indexOf('://');
+    if (schemeEnd <= 0) {
+      return handleUrl;
+    }
+    const scheme: string = handleUrl.substring(0, schemeEnd);
+    const isHttps: boolean = scheme === 'https';
+    if (scheme !== 'http' && !isHttps) {
+      return handleUrl;
+    }
+    const authorityStart: number = schemeEnd + 3;
+    let authorityEnd: number = handleUrl.length;
+    const slash: number = handleUrl.indexOf('/', authorityStart);
+    const question: number = handleUrl.indexOf('?', authorityStart);
+    const hash: number = handleUrl.indexOf('#', authorityStart);
+    if (slash >= 0 && slash < authorityEnd) {
+      authorityEnd = slash;
+    }
+    if (question >= 0 && question < authorityEnd) {
+      authorityEnd = question;
+    }
+    if (hash >= 0 && hash < authorityEnd) {
+      authorityEnd = hash;
+    }
+    const authority: string = handleUrl.substring(authorityStart, authorityEnd);
+    // 去掉 userinfo（`user:pass@host`）：回环改写后不再保留凭据
+    const lastAt: number = authority.lastIndexOf('@');
+    const hostPort: string = lastAt >= 0 ? authority.substring(lastAt + 1) : authority;
+    let host: string = hostPort;
+    let port: string = '';
+    if (hostPort.startsWith('[')) {
+      // IPv6 字面量 `[::1]:3122`
+      const close: number = hostPort.indexOf(']');
+      if (close >= 0) {
+        host = hostPort.substring(0, close + 1);
+        if (hostPort.charAt(close + 1) === ':') {
+          port = hostPort.substring(close + 2);
+        }
+      }
+    } else {
+      const colon: number = hostPort.lastIndexOf(':');
+      if (colon >= 0) {
+        host = hostPort.substring(0, colon);
+        port = hostPort.substring(colon + 1);
+      }
+    }
+    if (host.length === 0) {
+      return handleUrl;
+    }
+    if (host === '127.0.0.1' || host === 'localhost' || host === '[::1]') {
+      return handleUrl;
+    }
+    const portNumber: number = port.length > 0 ? Number.parseInt(port, 10) : (isHttps ? 443 : 80);
+    if (!Number.isFinite(portNumber) || portNumber <= 0 || portNumber > 65535) {
+      return handleUrl;
+    }
+    const loopback: string = `http://127.0.0.1:${portNumber}${handleUrl.substring(authorityEnd)}`;
+    hilog.info(DOMAIN, TAG, 'WebView 启动 URL 改写为回环（安全上下文要求）：%{public}s', loopback);
+    return loopback;
+  }
+
   private adoptLocalHost(handleUrl: string): void {
     if (this.launchHostProvided) {
       hilog.info(DOMAIN, TAG, '本端 Host 已起，但启动参数指定了别的 Host：不覆盖');
@@ -532,8 +608,9 @@ export default class EntryAbility extends UIAbility {
       AppStorage.setOrCreate<string>(KEY_HOST_TOKEN_STATE, 'found');
       AppStorage.setOrCreate<boolean>(KEY_HOST_AUTOCONNECT, true);
     }
-    // Web 壳页只认这个键：handleUrl 是本次进程拿到的完整启动 URL，token 必然有效
-    AppStorage.setOrCreate<string>(KEY_HOST_LAUNCH_URL, handleUrl);
+    // Web 壳页只认这个键：handleUrl 是本次进程拿到的完整启动 URL，token 必然有效。
+    // 必须改写成回环版本：局域网 http origin 不是安全上下文 ⇒ getUserMedia 不可用（见 loopbackLaunchUrl 注释）。
+    AppStorage.setOrCreate<string>(KEY_HOST_LAUNCH_URL, this.loopbackLaunchUrl(handleUrl));
     this.persistConnectedHost(baseUrl, token);
     hilog.info(DOMAIN, TAG, 'DSHM-AUTO 已接入本端 Host：base=%{public}s tokenLen=%{public}d',
       baseUrl, token.length);

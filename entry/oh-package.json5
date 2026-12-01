@@ -7,7 +7,6 @@
   "license": "MIT",
   "dependencies": {
     "connection": "file:../connection",
-    "sherpa_onnx": "file:../third_party/sherpa_onnx-1.13.3.har",
     "appstate": "file:../appstate",
     "dshcompat": "file:../dshcompat",
     "platform": "file:../platform",

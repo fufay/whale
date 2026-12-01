@@ -132,8 +132,17 @@ export interface VersionCheck {
  *                 ⇒ 本次升级只需重生成上表 + 更新矩阵，**不动调用代码与能力映射**。
  *                 证据：`node tools/gen-compat-endpoints.mjs`（166 端点 / 20 流式 / 15 能力）+
  *                 `node tools/compat-drift.mjs` 实跑 **exit=0「无漂移」**（期望 166 / 基线 166）。
+ *   0.2.3-alpha.3 —— 端侧当前基线（167 端点，2026-12-01 采集）。相对 0.2.3-alpha.2（166）：**+1 / −0**，零形状/参数变化：
+ *                 · 新增 `subagents/selectModelByUser`（子智能体按用户选择切换模型；alpha.3 新功能面，
+ *                   Whale 的 ArkTS 侧未接入 ⇒ 只登记基线，不新增能力映射）；
+ *                 · 语音/朗读/连接器的新端点经 `ctx.remote` 由 Web 前端直接消费（`speech/*` 等走 typert remote），
+ *                   不在本表的能力映射范围内，未改变本表既有条目。
+ *                 ⇒ 本次升级只需重生成上表 + 更新矩阵，**不动调用代码与能力映射**。
+ *                 证据：`node tools/gen-compat-endpoints.mjs`（167 端点 / 20 流式 / 15 能力）+
+ *                 `node tools/compat-drift.mjs` 实跑 **exit=0「无漂移」**（期望 167 / 基线 167）。
  */
 const SUPPORTED_VERSIONS: string[] = [
+  '0.2.3-alpha.3',
   '0.2.3-alpha.2',
   '0.2.2-rc.2',
   '0.2.2-rc.1',

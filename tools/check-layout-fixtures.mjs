@@ -2160,15 +2160,7 @@ console.log('\n## P0 页面框架：面板注册表 + 导航状态（页面 ≠ 
   t.eq('WAV 头长度 = 44', SP.WAV_HEADER_BYTES, 44);
   t.eq('WAV 每秒字节数 = 32000（16k 单声道 16bit）', SP.WAV_BYTES_PER_SECOND, 32000);
   t.eq('WAV 每秒字节数 = HMS 采样率 × 2', SP.WAV_BYTES_PER_SECOND, SP.HMS_SAMPLE_RATE * SP.BYTES_PER_SAMPLE);
-  /*
-   * ★ 两侧常量一致性：Host 侧 hms-provider.js 各写了一份（语言不同无法共享模块），
-   * 这里直接读那个文件，把"两处写的是同一个值"变成门禁断言。
-   */
-  const providerSrc = readFileSync(join(ROOT, 'hostcore/speech-provider/index.js'), 'utf8');
-  const hostHdr = /const WAV_HEADER_BYTES = (\d+);/.exec(providerSrc);
-  const hostBps = /const WAV_BYTES_PER_SECOND = (\d+);/.exec(providerSrc);
-  t.eq('★Host 侧也写着 44（两处一致）', hostHdr === null ? 'MISSING' : Number(hostHdr[1]), SP.WAV_HEADER_BYTES);
-  t.eq('★Host 侧也写着 32000（两处一致）', hostBps === null ? 'MISSING' : Number(hostBps[1]), SP.WAV_BYTES_PER_SECOND);
+  /* 2026-12-01：Host 侧 hms-provider.js 已随本地语音链删除，两处常量一致性断言一并移除。 */
 
   // ── 整数秒录音的余数必须为 0（否则末尾会丢一个块级尾巴）──
   for (const sec of [1, 3, 5, 10, 60]) {

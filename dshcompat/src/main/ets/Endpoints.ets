@@ -6,15 +6,15 @@
  *   node tools/gen-compat-endpoints.mjs
  * 漂移检测：node tools/compat-drift.mjs（对当前安装/checkout 的上游重新提取并比对）
  *
- * 采集对象：@deepseek-ai/dsh 0.2.3-alpha.2 · 166 个 endpoint
+ * 采集对象：@deepseek-ai/dsh 0.2.3-alpha.3 · 167 个 endpoint
  */
 
 import { ArgsShape, DshCapability, DshEndpoint, UpstreamIdentity } from './CompatTypes';
 
 export const UPSTREAM_IDENTITY: UpstreamIdentity = {
-  corePackage: '0.2.3-alpha.2',
-  capturedAt: '2026-11-24T05:04:38.909Z',
-  endpointCount: 166
+  corePackage: '0.2.3-alpha.3',
+  capturedAt: '2026-12-01T14:02:34.027Z',
+  endpointCount: 167
 };
 
 /** 全部 endpoint 调用契约（按 endpoint 名排序） */
@@ -1650,6 +1650,18 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     source: '',
     capability: 'subagents',
     capabilities: ['subagents']
+  },
+  {
+    id: '@deepseek-ai/dsh-api-remotes#subagents/selectModelByUser',
+    ns: 'subagents',
+    method: 'selectModelByUser',
+    shape: ArgsShape.REQUEST,
+    params: ['request'],
+    stream: false,
+    cancellable: true,
+    source: '',
+    capability: '',
+    capabilities: []
   },
   {
     id: '@deepseek-ai/dsh-api-remotes#terminal/attach',
