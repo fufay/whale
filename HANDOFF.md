@@ -3,12 +3,114 @@
 > **这是当前状态，不是规则。** 规则看 `AGENTS.md`；决策看 `DECISIONS.md`；细节看 `docs/README.md`。
 > 每次开工先读本文件，收尾必须更新本文件。目标 1–2 页，不写过程流水账。
 
-**最后更新**：2026-12-01
+**最后更新**：2026-12-12
 **仓库**：`Common/whale` · 分支 `main` · 本次 HEAD 以 `git log` 为准（历史已压缩为「自足单体提交 + 后续修复提交」，不再是 §2 记录的 10-24 那批短哈希）
 **工作树**：`git status` 为准；`hostcore/**` 有改动时须 `place-host-app` 同步（本轮未动 hostcore）
-**核心树口径**：以 `hostcore/core-recipe.json` 为准，当前读数 **`0.2.3-alpha.3+whale.1`**（2026-12-01 换 alpha.3 + 语音只走官方云端，见 §0.17；上一版 `+whale.3` 见 §0.15）
+**核心树口径**：以 `hostcore/core-recipe.json` 为准，当前读数 **`0.3.0-alpha.1+whale.2`**（2026-12-12 升 0.3.0-alpha.1，含首启白屏修复，见 §0.21；上一版 alpha.4+插件市场/会话续跑见 §0.20）
 **运行时口径（2026-11-24 起）**：端侧 Node **v26.13.1**（`libnode.so.147`，modules=147 / V8 14.6），见 §0.13 与 `docs/141`
 **签名口径**：开发包默认用 365 天无 ACL 调试 Profile（`dist/signing/dev-profile/whale-dev-debug.p7b`，见 `docs/125` §八）
+
+## 0.22 2026-12-12：发布 **v1.1.15 / 1010015**（补 alpha.4 + 升 0.3.0-alpha.1 + 首启白屏修复）
+
+- **内容（覆盖本轮全部工作）**：
+  ① 核心 `0.2.3-alpha.3+whale.1` → `0.2.3-alpha.4+whale.2` → **`0.3.0-alpha.1+whale.2`**（见 §0.20/§0.21）；
+  ② 启用官方**插件市场 Discover** 与**会话续跑** bundle（D-029，15/21）；
+  ③ 0.3 首启白屏修复：Host 侧 profile 配置键迁移 + 核心树补回 `dsh-session` 的 `./surface`/`./fork`
+     子路径导出（D-030；补丁 20 → **21 处**，门禁 159/0）；
+  ④ 新增 `docs/146`（上游功能面 × 端侧可用性对照，随版本更新）与 `docs/145`/`docs/147` 换核记录。
+- **版本号**：`AppScope/app.json5` → **1.1.15 / 1010015**。
+- **发布件**：`dist/release/whale-unsigned.hap` **357,144,474 B**，sha256
+  `91d577433766c91b19f6d025b20a2e9f4db038f90d638ea6382eb448882e75d0`（120 条目全 STORED、无签名残留；
+  `module.json` = 1010015 / 1.1.15、buildMode=release；内嵌容器 `dsh-core-0.3.0-alpha.1+whale.2` sha
+  `bedf8f0d…` 与 dist/core 一致；旧件备份 `dist/release/whale-unsigned.hap.1.1.14-bak`）。
+- **本机验证件（当前装机）**：`whale-verify-1.1.14-vc1010001.hap` 362,737,948 B sha `4cdd1922…`（0.3.0+whale.2；vc 1010001）。
+- **门禁**：补丁 159/0（21 处）；resfile-core-zip / entrypoints / resfile-sync / parity / compat-drift(170/170) /
+  arch / dead-code / feature-wiring / doc-refs / native-closure 全 exit=0。
+- **已知限制（用户同意先等）**：`dsh-better-sidebar@0.33.0`、`dsh-config-manager@0.13.0`、`dshmarket@1.88.0`
+  尚未适配 0.3（具名导出缺失 / 版本范围不含 0.3）⇒ 暂不可用；等作者更新后重装。
+- **发布（待上传→已上传后补读数）**：GitHub / AtomGit release `v1.1.15` + `whale-unsigned.hap`。
+
+## 0.21 2026-12-12：核心升级 `0.2.3-alpha.4+whale.2` → **`0.3.0-alpha.1+whale.2`**
+
+- **上游**：0.3.0-alpha.1（2026-12-11）是 alpha 线功能大版本。新增 DeepSeek 会话导入+聊天模式、远程连接
+  管理已登录设备；**性能面明确改进首页/插件页启动、会话初始化与流式更新、工作区文件搜索**（正对端侧卡顿方向）。
+  详见 `docs/147`。
+- **换核**：`coreVersion` → `0.3.0-alpha.1+whale.2`（首轮 `+whale.1` 装后白屏，见下「事故」；修复改树必须递增 `<n>` 才会重新解包）；npm install（661 包/1 分钟）→
+  `pack-core --skip-install --place-in-app`。**20 处端侧注入补丁零返工**（alpha.4 新加的
+  `dsh-util-file-operations` 三形态锚点在 0.3 继续命中）。
+- **功能面（`docs/146` 已同步）**：官方可选 bundle 22 → **21**（移除 `dsh-deepseek-chat-import`、
+  `dsh-client-ui-environment`；新增 `dsh-client-ui-exec-host`，端侧未启用）；直接依赖 98 → 99
+  （+`dsh-latest-reminder`、`dsh-sdk-preset`、`dsh-client-ui-exec-host`）。已启用的 17 个 bundle 全部仍在，
+  profile **未改**。
+- **契约**：168 → **170（+2 / −0）**：新增 `agentPresets/composed`、`terminal/handBack`；零改名。
+  `Endpoints.ets` 重生成（170/20/15）、`CompatIndex.ets` 加 0.3 行为首；`compat-drift` exit=0（170/170）。
+- **事故与修复（首启白屏「核心未就绪」）**：0.3 首次装机后 Host 启动 fatal，两个原因 + 修复见 §0.21 下的
+  「白屏事故」小节（`agent-loop.agents` 已被上游移除 ⇒ Host 侧 profile 迁移；`dsh-session` 子路径导出被删 ⇒
+  pack-core 新增第 21 处注入补回 `./surface`/`./fork`）。**Host 已能正常启动（白屏已解决）**，但三个用户插件
+  仍不可用（插件自身适配问题，非内核）：`dsh-better-sidebar@0.33.0` 需要 0.3 已删的具名导出
+  `foldSurface/isSurfaceEligibleType`（其 0.34.0-alpha.4 去掉了该依赖但 peer 范围不含 0.3）；
+  `dsh-config-manager@0.13.0`、`dshmarket@1.88.0` 版本范围不含 0.3 ⇒ 被 loader 跳过。等作者更新。
+- **产物（`+whale.2` 终态）**：核心容器 `dsh-core-0.3.0-alpha.1+whale.2` **86,261,165 B / 24,375 条目**，
+  sha256 `bedf8f0d8585106325d9360a6a105129a8cc0caaf4316f31e57f69cc44d6cec2`（树 254.2 MB / 19,400 文件）。
+  本机验证件 `whale-verify-1.1.14-vc1010001.hap` **362,737,948 B**，
+  sha256 `4cdd192265d964e5cbee01cc9c15fa71cf1f4774bfba900890f6b5ea3af339b6`，**已 `hdc install -r`（vc 1010001）**。
+- **门禁**：补丁 **159/0**（21 处注入）；resfile-core-zip / entrypoints / resfile-sync / parity /
+  compat-drift(170/170) / arch / dead-code / feature-wiring / doc-refs / native-closure 全 exit=0。
+- **下一步**：用户**重启 WhaleX**（首启解包 2–4 分钟）后冒烟：① 关于页显示 `0.3.0-alpha.1+whale.2`；
+  ② 首页/插件页启动、会话初始化、**流式与打字**体感；③ 新入口：DeepSeek 会话导入/聊天模式、远程连接设备管理；
+  ④ 插件市场 Discover 与会话续跑继续可用；⑤ 回归 PTC/Office/文件面板/远程连接/终端（含「交还 Agent」）/
+  模型目录/语音输入朗读。通过后再决定出不出 v1.1.15 发布件。
+- **未提交**：本轮（alpha.4 两档 + 0.3.0）全部改动仍只在工作树，提交/推送待用户指示。
+- **回滚**：若 0.3 冒烟仍失败，快速回滚 = recipe 改回 `0.2.3-alpha.4+whale.2` → `pack-core --skip-install --place-in-app`
+  → `build-verify-hap.sh`（约 6 分钟；alpha.4 树仍在 `dist/core/work/`，见 §0.20）。
+
+## 0.20 2026-12-12：核心升级 `0.2.3-alpha.3+whale.1` → **`0.2.3-alpha.4+whale.1`**
+
+- **背景**：上游 alpha 线仍是最新 `0.3.0-alpha.1`（2026-12-11），但按用户决定**先补中间跳过的
+  `0.2.3-alpha.4`**（2026-12-05）。alpha.4 的关键项正对"长会话/页面交互卡"：会话多·重试多·历史图片多时
+  启动与会话加载更快、插件页更快、切换右栏标签/开合会话面板/输入区响应更快。详见 `docs/145`。
+- **换核**：`coreVersion` → `0.2.3-alpha.4+whale.1`；npm install（brew node24 + npmmirror）→
+  `pack-core --skip-install --place-in-app`。**补丁锚点返工 1 处**：上游把 `writeFileAtomic` 的原子发布
+  从 `dsh-fs-local` 搬到 **`dsh-util-file-operations`** ⇒ 新增第三形态锚点（`hooks.linkFile ?? fs.link`），
+  `pack-core` 改成"优先新文件、找不到回退旧文件"；门禁 ⑩ 组同步改校验新位置。其余 19 处零返工。
+- **契约有破坏性改名**：167 → **168** 端点（+6/−5，净 +1），5 处是**搬到新命名空间**：
+  `session/openWorkspacePath→desktopFiles/open`、`session/canOpenWorkspacePath→desktopFiles/canOpen`、
+  `session/workspacePathApplications→desktopFiles/applications`、`session/modelCatalog→models/catalog`、
+  `session/initializeDefaultModel→models/initializeDefaultModel`；新增 `workspace/archiveAllSessions`。
+  已修 `Aliases.ets`（`MODEL_CATALOG_ENDPOINT`）与 `gen-compat-endpoints.mjs` 能力表，重生成
+  `Endpoints.ets`/`CompatIndex.ets`；`compat-drift` exit=0（168/168）。
+- **alpha.4 新 bundle 处理（用户 2026-12-12 决定）**：**启用** `dsh-experimental-plugin-market-bundle`
+  （插件市场 Discover）与 `dsh-session-auto-resume`（会话续跑）⇒ coreVersion 递增 **`+whale.2`**（启用数
+  13→15/22）；`dsh-client-ui-environment` 仍不启用（端侧无 SSH/执行环境面）；`cua-*` 上游只支持
+  macOS/Windows（不适用）。功能面对照表见 **`docs/146`**（此后每次换核必须更新该表，规则已写进 `AGENTS.md`）。
+- **产物（`+whale.2` 终态）**：核心容器 `dsh-core-0.2.3-alpha.4+whale.2` **81,372,951 B / 23,885 条目**，
+  sha256 `927ce7c4bf82bf3923f4ee89499594e4cf625b6c2dfa82e737cdac0292351eb3`（树 243.8 MB / 19,019 文件）。
+  本机验证件 `whale-verify-1.1.14-vc1010001.hap` **357,842,869 B**，
+  sha256 `49bba41f232bd256877321d55ee4418d528dee2cac2459f365ce0615271b7b2a`，**已 `hdc install -r`（vc 1010001）**。
+  （`+whale.1` 容器与验证件已被自动清掉/覆盖，回退见 `docs/145` §六。）
+- **门禁**：补丁 155/0；resfile-core-zip / entrypoints / resfile-sync / parity / compat-drift(168/168) /
+  arch / dead-code / feature-wiring / doc-refs / native-closure / office2pdf / ptc×3 / cli-shim 全 exit=0。
+- **坑（本机已复现）**：`pack-core` 自动 `npm install` 在非 Windows 宿主不可用（npm 路径被加引号 +
+  `shell:false` ⇒ `exit=null`）。流程仍是**手动在 STAGE 目录跑 npm-cli.js，再 `--skip-install`**。
+- **下一步**：等用户**重启 WhaleX**（首启解包 2–4 分钟）后冒烟 `+whale.2`：① 关于页显示
+  `0.2.3-alpha.4+whale.2`；② 长会话流式/打字体感；③ **插件页出现「Discover/插件市场」**；
+  ④ **Host 重启后被中断会话出现续跑提示**；⑤ 回归 PTC/Office/文件面板/远程连接/终端/模型目录（`models/catalog`）。
+  通过后再决定：出不出 v1.1.15 发布件、要不要升 `0.3.0-alpha.1`。
+- **未提交**：本轮 alpha.4 换核 + 本文件/docs/145/docs/146/AGENTS 的改动都只在工作树（另有上一轮遗留的
+  144 号文档等未提交内容），提交/推送待用户指示。
+
+## 0.19 2026-12-04：长对话卡顿归因（只归因，未修）
+
+- **结论**：卡在「聊天页挂载内容只增不减」+「渲染主线程单线程」。与 GPU、与 jitless **无关**
+  （页内基准 floatLoop 22520 / fib18 19067 与 `node` JIT 重合；`--jitless` 是宿主 Node 的安全前提，**别动**）。
+- **关键判据**：`maxMessages` 500→120→80 在 81 个会话里 69 个结果**完全相同**（真正闸门是
+  `turnWindow.minMessages=50/minTurns=2`）；强制刷新后主进程 CPU 100–122% → 50–75%，而期间常数未变
+  ⇒ 改善来自「清掉旧页面状态」。
+- **修复顺序**：挂载上限（丢最老轮次） > 当前消息增量 markdown > containment/虚拟滚动
+  （行内挂弹层，`contain:paint` 会裁剪、`contain:layout` 会改定位基准）。细节与测量方法见 `docs/144`。
+- **本机残留**：`cores/<ver>/…/dsh-api-session-controller/lib/client.js` 的 `maxMessages` 被改成 `80`
+  （实验残留，**无实际效果**），重新出包即覆盖；还原脚本在工作区 `tmp/lag-probe/backup/revert.sh`。
+  页内探针已摘除，`dist/index.html` 855 B 原样。
 
 ## 0.18 2026-12-01：发布 **v1.1.14 / 1010014**（dsh 0.2.3-alpha.3 + 语音只走官方云端 + WebView 回环启动 URL）
 

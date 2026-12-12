@@ -112,7 +112,7 @@ export const SETTINGS_CONFLICT = 'settings/conflict';
 /** 凭据写入被拒：`{ref}`（详情只给引用名，永不含值） */
 export const CREDENTIAL_REJECTED = 'credential/rejected';
 /** 模型目录（无参数，只读，适合作连通性探测） */
-export const MODEL_CATALOG_ENDPOINT: string = 'session/modelCatalog';
+export const MODEL_CATALOG_ENDPOINT: string = 'models/catalog';
 /** 插件清单（无参数，只读） */
 export const PLUGIN_INVENTORY_ENDPOINT: string = 'pluginInventory/list';
 /** 凭据描述 */

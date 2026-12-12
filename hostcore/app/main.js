@@ -5246,6 +5246,18 @@ function ensureProfile() {
       + (shadowError && shadowError.message ? shadowError.message : shadowError));
   }
   userRows.composeUserRows(dest, { log, diag, profile: PROFILE, prevPatchText });
+  /*
+   * 【2026-12-12（0.3.0 真机白屏事故）】上游移除的 profile 配置键要在 runProfile 之前清掉：
+   * 0.3.0-alpha.1 把 `agent-loop.agents` 改成 z.never()，而 carry 会把设备上旧版
+   * 设置页写下的 `agents:` 列表原样保回 patch ⇒ Host 启动 fatal、ArkTS 报核心未就绪。
+   * 迁移只删表里点名的 id+key（首次命中整文件备份），其余原样；详见 dshm-user-rows.js。
+   */
+  try {
+    userRows.migrateRemovedConfigKeys(dest, { log, diag });
+  } catch (migrationError) {
+    log('profile 配置迁移异常（非致命）：'
+      + (migrationError && migrationError.message ? migrationError.message : migrationError));
+  }
   // 【依赖预检（D27 根因第二落点）】profile package.json 的 dependencies 是
   // dsh loader 的 include 源（dsh-app-boot 的 resolveModuleFallbackEntries），
   // 且 package.json 刻意不被种子覆盖 ⇒ 脏行（旧版 mergeDependencies 写入的

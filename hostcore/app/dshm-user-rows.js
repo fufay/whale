@@ -1209,6 +1209,124 @@ function purgeShadowSeedPackages(profileDir, io = {}) {
   return removed;
 }
 
+/**
+ * 【2026-12-12】profile 配置迁移：删掉**上游已移除**的配置键（0.3.0 真机白屏事故）。
+ *
+ * 【事故】Host 启动 fatal：`agent-loop (required) ValidationError: $.agents expected ...`，
+ * 进而 ArkTS 报「核心未就绪」白屏。根因：profile `cordis.patch.yml` 里由
+ * `carryForeignTopLevelEntries` 保留的 `- id: agent-loop` 条目带 `agents:` 列表
+ * （旧版设置页 / dsh-config-manager 备份恢复写入的 8 个 agent），而 0.3.0-alpha.1
+ * 把 `agent-loop.Config.agents` 改成 `z.never()`（"Removed. Create and resume Agents
+ * through ctx.agents."）⇒ 配置校验失败 ⇒ 该 required 插件不激活 ⇒ Host 直接退出。
+ *
+ * 【做法】在 composeUserRows 之后、runProfile 之前，按表删键；只删表里点名的 id+key，
+ * 其余原样保留。首次命中先整文件备份到同目录 `.bak-removed-config-<ts>`（用户数据目录，
+ * 700 但本进程可写），恢复路径明确。找不到文件/无命中/写失败都只记日志，不阻断启动。
+ *
+ * 【幂等】键不存在时无命中 ⇒ 不改文件；每次启动都可安全调用。
+ */
+const REMOVED_CONFIG_KEYS = [
+  // 0.3.0-alpha.1：agent-loop.agents → z.never()（迁移到 ctx.agents）
+  { id: 'agent-loop', key: 'agents', since: '0.3.0-alpha.1' },
+];
+
+function migrateRemovedConfigKeys(profileDir, io) {
+  const opts = io || {};
+  const iLog = typeof opts.log === 'function' ? opts.log : () => {};
+  const iDiag = typeof opts.diag === 'function' ? opts.diag : () => {};
+  const patchPath = path.join(profileDir, 'cordis.patch.yml');
+  let text = '';
+  try {
+    text = fs.readFileSync(patchPath, 'utf8');
+  } catch (e) {
+    return 0;
+  }
+  const lines = text.split('\n');
+  const out = [];
+  let removed = 0;
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    out.push(line);
+    const idMatch = /^-\s+id:\s*['"]?([^'"\s]+)['"]?\s*$/.exec(line);
+    if (idMatch === null) {
+      i += 1;
+      continue;
+    }
+    const spec = REMOVED_CONFIG_KEYS.find((r) => r.id === idMatch[1]);
+    // 收集该条目的后续缩进行（下一个顶层 "- " 之前）
+    let j = i + 1;
+    const block = [];
+    while (j < lines.length && !/^-\s/.test(lines[j])) {
+      block.push(lines[j]);
+      j += 1;
+    }
+    if (spec === undefined) {
+      out.push(...block);
+      i = j;
+      continue;
+    }
+    const filtered = [];
+    let blockRemoved = 0;
+    let k = 0;
+    while (k < block.length) {
+      const b = block[k];
+      const km = new RegExp('^(\\s+)' + spec.key + '\\s*:').exec(b);
+      if (km === null) {
+        filtered.push(b);
+        k += 1;
+        continue;
+      }
+      const indent = km[1].length;
+      k += 1;
+      // 连带删掉该键的嵌套值行（更深缩进），直到回到同级或更浅
+      while (k < block.length) {
+        const nb = block[k];
+        if (nb.trim() === '') {
+          k += 1;
+          continue;
+        }
+        const ind = /^(\s*)/.exec(nb)[1].length;
+        if (ind > indent) {
+          k += 1;
+          continue;
+        }
+        break;
+      }
+      blockRemoved += 1;
+    }
+    if (blockRemoved > 0) {
+      removed += blockRemoved;
+      out.push(...filtered);
+      iLog(`profile 配置迁移：${idMatch[1]}.${spec.key} 是 ${spec.since} 起上游已移除的字段，`
+        + `已从 cordis.patch.yml 删除（${blockRemoved} 处）`);
+      iDiag(`【profile 迁移】删除上游已移除配置键：id=${idMatch[1]} key=${spec.key} `
+        + `since=${spec.since} 次数=${blockRemoved}`);
+    } else {
+      out.push(...block);
+    }
+    i = j;
+  }
+  if (removed === 0) {
+    return 0;
+  }
+  let backupPath = '';
+  try {
+    backupPath = `${patchPath}.bak-removed-config-${Date.now()}`;
+    fs.writeFileSync(backupPath, text, 'utf8');
+  } catch (e) {
+    backupPath = '';
+  }
+  try {
+    fs.writeFileSync(patchPath, out.join('\n'), 'utf8');
+  } catch (e) {
+    iLog('profile 配置迁移：写回失败（忽略，按未迁移继续）：' + (e && e.message ? e.message : e));
+    return 0;
+  }
+  iLog(`profile 配置迁移完成：共删 ${removed} 处；原文件备份 ${backupPath || '(备份失败)'}`);
+  return removed;
+}
+
 module.exports = {
   USER_ROWS_FILENAME,
   migrateLegacyRowsName,
@@ -1233,4 +1351,7 @@ module.exports = {
   purgeShadowSeedPackages,
   // 缺陷 4 的保留逻辑：导出供回归用例直接验证（防以后被静默改坏）
   carryForeignTopLevelEntries,
+  // 2026-12-12：上游移除配置键的 profile 迁移（0.3.0 白屏事故）
+  REMOVED_CONFIG_KEYS,
+  migrateRemovedConfigKeys,
 };

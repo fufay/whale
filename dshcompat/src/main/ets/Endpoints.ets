@@ -6,15 +6,15 @@
  *   node tools/gen-compat-endpoints.mjs
  * 漂移检测：node tools/compat-drift.mjs（对当前安装/checkout 的上游重新提取并比对）
  *
- * 采集对象：@deepseek-ai/dsh 0.2.3-alpha.3 · 167 个 endpoint
+ * 采集对象：@deepseek-ai/dsh 0.3.0-alpha.1 · 170 个 endpoint
  */
 
 import { ArgsShape, DshCapability, DshEndpoint, UpstreamIdentity } from './CompatTypes';
 
 export const UPSTREAM_IDENTITY: UpstreamIdentity = {
-  corePackage: '0.2.3-alpha.3',
-  capturedAt: '2026-12-01T14:02:34.027Z',
-  endpointCount: 167
+  corePackage: '0.3.0-alpha.1',
+  capturedAt: '2026-12-12T01:22:29.732Z',
+  endpointCount: 170
 };
 
 /** 全部 endpoint 调用契约（按 endpoint 名排序） */
@@ -176,6 +176,18 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     capabilities: []
   },
   {
+    id: '@deepseek-ai/dsh-api-remotes#agentPresets/composed',
+    ns: 'agentPresets',
+    method: 'composed',
+    shape: ArgsShape.NAMED,
+    params: ['agentId'],
+    stream: false,
+    cancellable: false,
+    source: '',
+    capability: '',
+    capabilities: []
+  },
+  {
     id: '@deepseek-ai/dsh-api-remotes#agentPresets/list',
     ns: 'agentPresets',
     method: 'list',
@@ -318,6 +330,42 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     source: '',
     capability: 'credentials',
     capabilities: ['credentials']
+  },
+  {
+    id: '@deepseek-ai/dsh-api-remotes#desktopFiles/applications',
+    ns: 'desktopFiles',
+    method: 'applications',
+    shape: ArgsShape.REQUEST,
+    params: ['request'],
+    stream: false,
+    cancellable: true,
+    source: '',
+    capability: '',
+    capabilities: []
+  },
+  {
+    id: '@deepseek-ai/dsh-api-remotes#desktopFiles/canOpen',
+    ns: 'desktopFiles',
+    method: 'canOpen',
+    shape: ArgsShape.NONE,
+    params: [],
+    stream: false,
+    cancellable: false,
+    source: '',
+    capability: 'workspaces',
+    capabilities: ['workspaces']
+  },
+  {
+    id: '@deepseek-ai/dsh-api-remotes#desktopFiles/open',
+    ns: 'desktopFiles',
+    method: 'open',
+    shape: ArgsShape.REQUEST,
+    params: ['request'],
+    stream: false,
+    cancellable: true,
+    source: '',
+    capability: '',
+    capabilities: []
   },
   {
     id: '@deepseek-ai/dsh-api-remotes#directoryPicker/createDirectory',
@@ -752,6 +800,30 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     capabilities: []
   },
   {
+    id: '@deepseek-ai/dsh-api-remotes#models/catalog',
+    ns: 'models',
+    method: 'catalog',
+    shape: ArgsShape.NONE,
+    params: [],
+    stream: false,
+    cancellable: false,
+    source: '',
+    capability: 'sessions',
+    capabilities: ['sessions', 'settings']
+  },
+  {
+    id: '@deepseek-ai/dsh-api-remotes#models/initializeDefaultModel',
+    ns: 'models',
+    method: 'initializeDefaultModel',
+    shape: ArgsShape.NONE,
+    params: [],
+    stream: false,
+    cancellable: false,
+    source: '',
+    capability: '',
+    capabilities: []
+  },
+  {
     id: '@deepseek-ai/dsh-api-remotes#officeKit/generation',
     ns: 'officeKit',
     method: 'generation',
@@ -851,8 +923,8 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     id: '@deepseek-ai/dsh-api-remotes#pluginManager/listBundles',
     ns: 'pluginManager',
     method: 'listBundles',
-    shape: ArgsShape.NONE,
-    params: [],
+    shape: ArgsShape.NAMED,
+    params: ['options'],
     stream: false,
     cancellable: false,
     source: '',
@@ -1232,18 +1304,6 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     capabilities: ['sessions']
   },
   {
-    id: '@deepseek-ai/dsh-api-remotes#session/canOpenWorkspacePath',
-    ns: 'session',
-    method: 'canOpenWorkspacePath',
-    shape: ArgsShape.NONE,
-    params: [],
-    stream: false,
-    cancellable: false,
-    source: '',
-    capability: 'workspaces',
-    capabilities: ['workspaces']
-  },
-  {
     id: '@deepseek-ai/dsh-api-remotes#session/control',
     ns: 'session',
     method: 'control',
@@ -1304,18 +1364,6 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     capabilities: ['sessions']
   },
   {
-    id: '@deepseek-ai/dsh-api-remotes#session/initializeDefaultModel',
-    ns: 'session',
-    method: 'initializeDefaultModel',
-    shape: ArgsShape.NONE,
-    params: [],
-    stream: false,
-    cancellable: false,
-    source: '',
-    capability: '',
-    capabilities: []
-  },
-  {
     id: '@deepseek-ai/dsh-api-remotes#session/list',
     ns: 'session',
     method: 'list',
@@ -1326,18 +1374,6 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     source: '',
     capability: 'sessions',
     capabilities: ['sessions']
-  },
-  {
-    id: '@deepseek-ai/dsh-api-remotes#session/modelCatalog',
-    ns: 'session',
-    method: 'modelCatalog',
-    shape: ArgsShape.NONE,
-    params: [],
-    stream: false,
-    cancellable: false,
-    source: '',
-    capability: 'sessions',
-    capabilities: ['sessions', 'settings']
   },
   {
     id: '@deepseek-ai/dsh-api-remotes#session/observeEvent',
@@ -1370,18 +1406,6 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     shape: ArgsShape.REQUEST,
     params: ['request'],
     stream: true,
-    cancellable: true,
-    source: '',
-    capability: '',
-    capabilities: []
-  },
-  {
-    id: '@deepseek-ai/dsh-api-remotes#session/openWorkspacePath',
-    ns: 'session',
-    method: 'openWorkspacePath',
-    shape: ArgsShape.REQUEST,
-    params: ['request'],
-    stream: false,
     cancellable: true,
     source: '',
     capability: '',
@@ -1487,18 +1511,6 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     id: '@deepseek-ai/dsh-api-remotes#session/wait',
     ns: 'session',
     method: 'wait',
-    shape: ArgsShape.REQUEST,
-    params: ['request'],
-    stream: false,
-    cancellable: true,
-    source: '',
-    capability: '',
-    capabilities: []
-  },
-  {
-    id: '@deepseek-ai/dsh-api-remotes#session/workspacePathApplications',
-    ns: 'session',
-    method: 'workspacePathApplications',
     shape: ArgsShape.REQUEST,
     params: ['request'],
     stream: false,
@@ -1712,6 +1724,18 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     capabilities: []
   },
   {
+    id: '@deepseek-ai/dsh-api-remotes#terminal/handBack',
+    ns: 'terminal',
+    method: 'handBack',
+    shape: ArgsShape.NAMED,
+    params: ['agentId', 'id', 'confirmed'],
+    stream: false,
+    cancellable: false,
+    source: '',
+    capability: '',
+    capabilities: []
+  },
+  {
     id: '@deepseek-ai/dsh-api-remotes#terminal/list',
     ns: 'terminal',
     method: 'list',
@@ -1813,6 +1837,18 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     method: 'listProviders',
     shape: ArgsShape.NONE,
     params: [],
+    stream: false,
+    cancellable: false,
+    source: '',
+    capability: '',
+    capabilities: []
+  },
+  {
+    id: '@deepseek-ai/dsh-api-remotes#workspace/archiveAllSessions',
+    ns: 'workspace',
+    method: 'archiveAllSessions',
+    shape: ArgsShape.REQUEST,
+    params: ['request'],
     stream: false,
     cancellable: false,
     source: '',
@@ -2031,7 +2067,7 @@ export const DSH_CAPABILITIES: DshCapability[] = [
     id: 'sessions',
     label: '会话',
     requires: ['session/list', 'session/create', 'session/prompt', 'session/follow'],
-    optional: ['session/page', 'session/search', 'session/rename', 'session/cancel', 'session/fork', 'session/updateQueue', 'session/modelCatalog', 'session/selectModel'],
+    optional: ['session/page', 'session/search', 'session/rename', 'session/cancel', 'session/fork', 'session/updateQueue', 'models/catalog', 'session/selectModel'],
     missingHint: '该 Host 未提供会话读写端点，无法收发对话'
   },
   {
@@ -2044,7 +2080,7 @@ export const DSH_CAPABILITIES: DshCapability[] = [
   {
     id: 'workspaces',
     label: '工作区与文件',
-    requires: ['session/canOpenWorkspacePath'],
+    requires: ['desktopFiles/canOpen'],
     optional: ['workspace/create', 'workspace/rename', 'workspace/delete', 'workspace/follow', 'directoryPicker/list', 'directoryPicker/pick', 'directoryPicker/createDirectory'],
     missingHint: '该 Host 未提供工作区端点，无法管理目录'
   },
@@ -2080,7 +2116,7 @@ export const DSH_CAPABILITIES: DshCapability[] = [
     id: 'settings',
     label: '设置与模型',
     requires: ['settings/describe'],
-    optional: ['settings/update', 'settings/replace', 'settings/mutate', 'session/modelCatalog'],
+    optional: ['settings/update', 'settings/replace', 'settings/mutate', 'models/catalog'],
     missingHint: '该 Host 未提供设置端点，设置页不可用'
   },
   {

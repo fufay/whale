@@ -2247,11 +2247,20 @@ function patchProfilePnpmBridge() {
  * 目标不存在时语义等价）。目标已存在（EEXIST）仍按原逻辑抛错，不静默覆盖。
  */
 function patchFsLocalLink() {
-  const target = join(
-    STAGE, 'node_modules', '@deepseek-ai', 'dsh-fs-local', 'lib', 'index.js',
+  /*
+   * 2026-12-12（升 0.2.3-alpha.4）：上游把 `writeFileAtomic` 的原子发布逻辑从
+   * `dsh-fs-local/lib/index.js` 搬到了 `dsh-util-file-operations/lib/index.js`
+   * （fs-local 现在只调 `fileOperations(...)`，link 发布在 util 包内部）。
+   * 先认新位置，找不到再退回旧位置（旧树仍可打包），两处都没有才 die。
+   */
+  const newTarget = join(
+    STAGE, 'node_modules', '@deepseek-ai', 'dsh-util-file-operations', 'lib', 'index.js',
   );
+  const target = existsSync(newTarget)
+    ? newTarget
+    : join(STAGE, 'node_modules', '@deepseek-ai', 'dsh-fs-local', 'lib', 'index.js');
   if (!existsSync(target)) {
-    die(`fs-local 补丁：找不到 ${target}`);
+    die(`fs-local 补丁：找不到 ${target}（也找不到 dsh-util-file-operations）`);
   }
   let text = readFileSync(target, 'utf8');
   /* 兼容改名前的旧标记，见 allowOriginList 的同类说明 */
@@ -2339,16 +2348,53 @@ function patchFsLocalLink() {
 \t\t\t\t}
 \t\t\t}
 \t\t}`;
+  /*
+   * 0.2.3-alpha.4 形态（`dsh-util-file-operations`）：`hooks.linkFile ?? fs.link` 发布。
+   * 语义与上一形态相同（createIfAbsent=true 时 link 做 no-clobber 发布）⇒ 同样的
+   * "链接类错误且目标确实不存在 → rename" 回退，只在目标不存在时生效。
+   */
+  const beforeUtil = `\t\t\tif (options.createIfAbsent === true) try {
+\t\t\t\tawait (hooks.linkFile ?? fs.link)(tempPath, path);
+\t\t\t} catch (error) {
+\t\t\t\tawait guardedCreateFailure(error, path, display);
+\t\t\t}`;
+  const afterUtil = `\t\t\tif (options.createIfAbsent === true) try {
+\t\t\t\tawait (hooks.linkFile ?? fs.link)(tempPath, path);
+\t\t\t} catch (error) {
+\t\t\t\t/* 【DSHM 端侧补丁（DSHM_FS_LOCAL_SANDBOX）】鸿蒙沙箱**禁硬链接**（EPERM/EACCES）。
+\t\t\t\t * 原语义 = no-clobber 发布；链接类错误且目标**确实不存在**时改用 rename（同文件系统原子，
+\t\t\t\t * 此刻目标不存在 ⇒ 语义等价）；目标已存在仍走上游 guardedCreateFailure（不静默覆盖）。 */
+\t\t\t\tconst dshmLinkCode = codeOf(error);
+\t\t\t\tconst dshmLinkUnsupported = dshmLinkCode === "EPERM" || dshmLinkCode === "EACCES"
+\t\t\t\t\t|| dshmLinkCode === "ENOTSUP" || dshmLinkCode === "EOPNOTSUPP" || dshmLinkCode === "EXDEV";
+\t\t\t\tif (!dshmLinkUnsupported) {
+\t\t\t\t\tawait guardedCreateFailure(error, path, display);
+\t\t\t\t} else {
+\t\t\t\t\tlet dshmExists = true;
+\t\t\t\t\ttry {
+\t\t\t\t\t\tawait (hooks.inspectPublicationTarget ?? ((dshmTarget) => fs.lstat(dshmTarget, { bigint: true })))(path);
+\t\t\t\t\t} catch (dshmAbsentError) {
+\t\t\t\t\t\tif (!absent(dshmAbsentError)) throw dshmAbsentError;
+\t\t\t\t\t\tdshmExists = false;
+\t\t\t\t\t}
+\t\t\t\t\tif (dshmExists) {
+\t\t\t\t\t\tawait guardedCreateFailure(error, path, display);
+\t\t\t\t\t} else {
+\t\t\t\t\t\tawait fs.rename(tempPath, path);
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t}`;
   const variants = [
-    { before: beforeOptions, after: afterOptions, note: 'options 对象形态（0.2.2-rc.1 起）' },
+    { before: beforeUtil, after: afterUtil, note: 'util-file-operations 形态（0.2.3-alpha.4 起）' },
+    { before: beforeOptions, after: afterOptions, note: 'fs-local options 对象形态（0.2.2-rc.1 ~ 0.2.3-alpha.3）' },
     { before, after, note: 'createIfAbsent 形参形态（≤0.2.2-alpha.2）' },
   ];
   const hit = variants.find((v) => text.includes(v.before));
   if (hit === void 0) {
-    die('fs-local 补丁：上游 writeFileAtomic 的 link 发布段两种形态都未命中（createIfAbsent 形参 / options 对象），拒绝静默跳过');
+    die('fs-local 补丁：上游 writeFileAtomic 的 link 发布段三种形态都未命中（util-file-operations / fs-local options / createIfAbsent 形参），拒绝静默跳过');
   }
   writeFileSync(target, text.replace(hit.before, hit.after), 'utf8');
-  log(`[pack-core]   fs-local 补丁：link→rename 回退（鸿蒙禁硬链接；命中 ${hit.note}）`);
+  log(`[pack-core]   fs-local 补丁：link→rename 回退（鸿蒙禁硬链接；命中 ${hit.note}；文件=${target.slice(STAGE.length + 1)}）`);
 }
 
 
@@ -2577,6 +2623,62 @@ const MAP_COMPAT_SOURCE = `(function () {
 })();
 /* DSHM_MAP_COMPAT */
 `;
+
+/**
+ * `dsh-session` 子路径导出补回（`./surface` / `./fork`）。
+ *
+ * 【为什么】0.2.3-alpha.4 起上游把这两个子路径从 `exports` 里删了（文件还在
+ * `lib/types/surface.js`、`lib/types/fork.js`），但第三方插件（真机
+ * `dsh-better-sidebar@…`）仍 `import '@deepseek-ai/dsh-session/surface'`
+ * ⇒ Node 抛 `ERR_PACKAGE_PATH_NOT_EXPORTED` ⇒ 插件加载失败（0.3.0-alpha.1 首次启动
+ * 的 Failed plugins 之一）。
+ *
+ * 【做法】只在**文件确实存在**且 `exports` 里没有该子路径时补回（默认导出 +
+ * 有 .d.ts 才带 types 条件）；上游若把文件也删了就跳过（该插件必须自己适配）。
+ * 改的是 package.json（未入库的生成物），因此不需要动上游 JS。
+ */
+function patchSessionSubpathExports() {
+  const pkgDir = join(STAGE, 'node_modules', '@deepseek-ai', 'dsh-session');
+  const target = join(pkgDir, 'package.json');
+  if (!existsSync(target)) {
+    die(`会话子路径导出补丁：找不到 ${target}`);
+  }
+  let pkg;
+  try {
+    pkg = JSON.parse(readFileSync(target, 'utf8'));
+  } catch (e) {
+    die('会话子路径导出补丁：package.json 不可解析：' + (e && e.message ? e.message : e));
+  }
+  const exportsMap = pkg.exports;
+  if (typeof exportsMap !== 'object' || exportsMap === null) {
+    die('会话子路径导出补丁：package.json 没有 exports 对象（上游结构变了）');
+  }
+  const wanted = [
+    ['./surface', join('lib', 'types', 'surface.js')],
+    ['./fork', join('lib', 'types', 'fork.js')],
+  ];
+  const added = [];
+  for (const [sub, rel] of wanted) {
+    if (exportsMap[sub] !== void 0) continue;
+    const file = join(pkgDir, rel);
+    if (!existsSync(file)) continue;
+    const dtsRel = rel.replace(/\.js$/, '.d.ts');
+    const entry = {};
+    if (existsSync(join(pkgDir, dtsRel))) {
+      entry.types = './' + dtsRel.split(sep).join('/');
+    }
+    entry.default = './' + rel.split(sep).join('/');
+    exportsMap[sub] = entry;
+    added.push(sub);
+  }
+  if (added.length === 0) {
+    log('[pack-core]   会话子路径导出补丁：无需补（exports 已含，或上游文件已删）');
+    return;
+  }
+  pkg.exports = exportsMap;
+  writeFileSync(target, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+  log(`[pack-core]   会话子路径导出补丁：补回 ${added.join('、')}（第三方插件的 @deepseek-ai/dsh-session/xxx import）`);
+}
 
 function patchResourceAddressArmor() {
   const scope = join(STAGE, 'node_modules', '@deepseek-ai');
@@ -3278,6 +3380,7 @@ patchAgentPresetWorkflow();
 patchFsLocalLink();
 patchAttachmentLocalLink();
 patchAttachmentLocalCause();
+patchSessionSubpathExports();
 /*
  * 【⑤ 鸿蒙前端/平台兼容补丁】对应 GitCode issue #1（侧边栏资源预览不可用、PDF 预览
  * 报错）与 #2（侧边栏终端 openharmony 被判为不支持），以及 N4（侧栏 files 页签被

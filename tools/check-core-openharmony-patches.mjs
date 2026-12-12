@@ -45,7 +45,7 @@
  *   · `patchCredentialsOwnerCheck()`（:2003-2027）→ `DSHM_CREDENTIALS_MODE_EXEMPT`
  *   · `patchAgentPresetWorkflow()`（:2052-2129）→ `DSHM_WORKFLOW_DISABLED`
  *   · `patchAppBootReadonlyStack()`（:2159-2212）→ `DSHM_READONLY_STACK_GUARD`
- *   · `patchFsLocalLink()`（:2227-2282）→ `DSHM_FS_LOCAL_SANDBOX`
+ *   · `patchFsLocalLink()`（alpha.4 起改的是 dsh-util-file-operations）→ `DSHM_FS_LOCAL_SANDBOX`
  *   · `patchAttachmentLocalLink()`（:2297-2365）→ `DSHM_ATTACHMENT_SANDBOX`
  *
  *   【2026-10-06 新增 ⑫（+dshm.7）】与上一条同族的"打包期 die() 才是唯一兜底"的洞：
@@ -256,6 +256,8 @@ const CRED_LIB = 'node_modules/@deepseek-ai/dsh-credentials-local/lib/index.js';
 const APP_BOOT_MAIN = 'node_modules/@deepseek-ai/dsh-app-boot/lib/index.js';
 const APP_BOOT_WORKER = 'node_modules/@deepseek-ai/dsh-app-boot/lib/worker/profile-resolution-bootstrap.js';
 const FS_LOCAL_LIB = 'node_modules/@deepseek-ai/dsh-fs-local/lib/index.js';
+/* 2026-12-12：dsh-session 子路径导出补回的门禁目标（./surface / ./fork） */
+const SESSION_PKG_JSON = 'node_modules/@deepseek-ai/dsh-session/package.json';
 const ATTACH_LIB = 'node_modules/@deepseek-ai/dsh-attachment-local/lib/index.js';
 const PRESET_DIR = 'node_modules/@deepseek-ai/dsh-web-app/presets';
 const PROFILE_DIR = 'profiles/ondevice';
@@ -346,6 +348,10 @@ const SESSION_OLD_HELPER_HEAD = 'async function dshmPublishExclusive(fsImpl, fro
 const CREDENTIALS_UPSTREAM = '\tif (process.platform === "win32") return;\n\tif ((mode & GROUP_OTHER_BITS) === 0) return;';
 // pack-core.mjs:2240-2244 —— fs-local 的 createIfAbsent 发布段原文
 const FS_LOCAL_UPSTREAM = '\t\tif (createIfAbsent !== void 0) try {\n\t\t\tawait linkFile(tempPath, absolutePath);\n\t\t} catch (error) {\n\t\t\tawait throwGuardedCreateFailure(error, absolutePath, createIfAbsent.displayPath, inspectPublicationTarget);\n\t\t}';
+/* 2026-12-12（升 0.2.3-alpha.4）：writeFileAtomic 的 link 发布从 dsh-fs-local 搬到
+ * dsh-util-file-operations；校验文件/锚点随之上移（旧形态常量保留作历史参照）。 */
+const FILE_OPS_LIB = 'node_modules/@deepseek-ai/dsh-util-file-operations/lib/index.js';
+const FILE_OPS_LINK_UPSTREAM = '\t\t\tif (options.createIfAbsent === true) try {\n\t\t\t\tawait (hooks.linkFile ?? fs.link)(tempPath, path);\n\t\t\t} catch (error) {\n\t\t\t\tawait guardedCreateFailure(error, path, display);\n\t\t\t}';
 // pack-core.mjs 的 patchFsLocalPermissionHint() —— fs-local 权限错误人话化（P1-2，2026-10-06，见 docs/109）
 const FS_LOCAL_PERM_MARK = 'DSHM_FS_LOCAL_PERMISSION_HINT';
 const FS_LOCAL_PERM_STAT_FWD = '\t\tif (isPermissionError(error)) throw new FsError(`cannot ${verb} "${target.displayPath}": permission denied`, "FS_PERMISSION_DENIED", { cause: error });';
@@ -854,21 +860,22 @@ const INJECTED_PATCHES = [
     })),
   },
 
-  /* ── ⑩ fs-local 的 createIfAbsent link → rename 回退（替换式） ── */
+  /* ── ⑩ fs-local/util-file-operations 的 createIfAbsent link → rename 回退（替换式） ── */
   {
     key: 'fs-local link',
     fn: 'patchFsLocalLink()',
-    note: 'pack-core.mjs:2227-2282；标记名与上表一致。反向判据只有 1 条但**必须逐字**：'
-      + '同文件另有 2 处 `await rename(tempPath, absolutePath);`（:586/:588，上游原有），'
-      + '泛化成"不许出现 rename"会恒红。',
+    /* 2026-12-12：0.2.3-alpha.4 起原子写实现搬到 dsh-util-file-operations；旧的
+     * fs-local 形态仅 ≤alpha.3 的树有 ⇒ 当前树只校验新位置（旧常量保留作历史参照）。 */
+    note: 'pack-core.mjs patchFsLocalLink；反向判据 = util-file-operations 里上游 `hooks.linkFile ?? fs.link` '
+      + '发布段必须已被替换（该文件另有别的 rename 调用，泛化判据恒红）。',
     sites: [{
-      rel: FS_LOCAL_LIB,
+      rel: FILE_OPS_LIB,
       markers: [['DSHM_FS_LOCAL_SANDBOX', 1]],
       forward: [
-        ['const linkUnsupported = code === "EPERM" || code === "EACCES"', '链接类错误判定（鸿蒙 EPERM/EACCES）'],
-        ['code === "ENOTSUP" || code === "EOPNOTSUPP" || code === "EXDEV";', '链接类错误判定的其余码'],
+        ['const dshmLinkUnsupported = dshmLinkCode === "EPERM" || dshmLinkCode === "EACCES"', '链接类错误判定（鸿蒙 EPERM/EACCES）'],
+        ['dshmLinkCode === "ENOTSUP" || dshmLinkCode === "EOPNOTSUPP" || dshmLinkCode === "EXDEV";', '链接类错误判定的其余码'],
       ],
-      reverse: [[FS_LOCAL_UPSTREAM, 'pack-core.mjs:2240-2244 的 before（整段 5 行，含缩进）']],
+      reverse: [[FILE_OPS_LINK_UPSTREAM, 'alpha.4 上游 link 发布段原文（必须已被替换）']],
     }],
   },
 
@@ -1139,6 +1146,24 @@ const INJECTED_PATCHES = [
       reverse: [
         ['if(`dshDesktop`in globalThis)return;', 'pack-core 的 before 锚点原文（补丁后必须消失）'],
       ],
+    }],
+  },
+
+  /* ── ⑳ dsh-session 子路径导出补回（./surface / ./fork） ── */
+  {
+    key: '会话子路径导出',
+    fn: 'patchSessionSubpathExports()',
+    note: '0.2.3-alpha.4 起上游把 dsh-session 的 "./surface"/"./fork" 从 exports 删了（文件仍在 '
+      + 'lib/types/）；第三方插件（真机 dsh-better-sidebar）仍 import 这两个子路径 ⇒ '
+      + 'ERR_PACKAGE_PATH_NOT_EXPORTED、插件加载失败。pack-core 在 package.json exports 里补回。',
+    sites: [{
+      rel: SESSION_PKG_JSON,
+      markers: [['"./surface"', 1], ['"./fork"', 1]],
+      forward: [
+        ['"default": "./lib/types/surface.js"', 'surface 子路径映射目标（文件必须真的在）'],
+        ['"default": "./lib/types/fork.js"', 'fork 子路径映射目标'],
+      ],
+      reverse: [],
     }],
   },
 ];
@@ -1570,7 +1595,7 @@ function runGuard() {
     process.exit(3);
   }
   const { notes, fails } = audit(CORE);
-  console.log('════════ 核心树端侧补丁门禁（20 处注入 + 1 处撤除守卫：资源地址装甲 · PDF Map · 终端 openharmony · 语音原生采集 · 录音约束 · HMS provider · profile/自带插件 · session link · 凭据 660 · preset workflow · app-boot 只读 stack · 市场宿主桥 · profile 包通道 · fs-local link · attachment link · attachment 失败 cause · Origin 列表 · sharp 调度器 · system 平台包 · 端侧 preset · 平台别名 · 树内清单 · 远程连接面板 · 撤除守卫[DSHM_DOC_LOAD_DEDUP 不得复活]） ════════');
+  console.log('════════ 核心树端侧补丁门禁（21 处注入 + 1 处撤除守卫：资源地址装甲 · PDF Map · 终端 openharmony · 语音原生采集 · 录音约束 · HMS provider · profile/自带插件 · session link · 凭据 660 · preset workflow · app-boot 只读 stack · 市场宿主桥 · profile 包通道 · fs-local link · attachment link · attachment 失败 cause · Origin 列表 · sharp 调度器 · system 平台包 · 端侧 preset · 平台别名 · 树内清单 · 远程连接面板 · 会话子路径导出 · 撤除守卫[DSHM_DOC_LOAD_DEDUP 不得复活]） ════════');
   console.log(`核心树：${CORE}`);
   for (const n of notes) console.log(n);
   if (fails.length > 0) {
@@ -1579,7 +1604,7 @@ function runGuard() {
     console.log(`\nRESULT: ${notes.length} passed, ${fails.length} failed`);
     process.exit(1);
   }
-  console.log(`\nRESULT: ${notes.length} passed, 0 failed —— 20 处端侧注入补丁都在树里，且上游原文/未注入形态均已消失`
+  console.log(`\nRESULT: ${notes.length} passed, 0 failed —— 21 处端侧注入补丁都在树里，且上游原文/未注入形态均已消失`
     + '；另有 1 处**撤除守卫**（`DSHM_DOC_LOAD_DEDUP` 已于 coreVersion +dshm.6 撤除 ⇒ 标记必须 0 处、上游原文形态必须已恢复）。'
     + '（树内清单 dshm-core.json 是生成物，只按形状判：存在 + 字段/类型 + 配方一致 + 内部一致）。');
 }

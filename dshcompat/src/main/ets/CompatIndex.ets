@@ -132,6 +132,28 @@ export interface VersionCheck {
  *                 ⇒ 本次升级只需重生成上表 + 更新矩阵，**不动调用代码与能力映射**。
  *                 证据：`node tools/gen-compat-endpoints.mjs`（166 端点 / 20 流式 / 15 能力）+
  *                 `node tools/compat-drift.mjs` 实跑 **exit=0「无漂移」**（期望 166 / 基线 166）。
+ *   0.3.0-alpha.1 —— 端侧当前基线（170 端点，2026-12-12 采集）。相对 0.2.3-alpha.4（168）：**+2 / −0**，零形状/参数变化：
+ *                 · 新增 `agentPresets/composed`（预设组合查询）、`terminal/handBack`（终端从用户接管交还 Agent）；
+ *                 · 官方功能面变化：新增「DeepSeek 会话导入 + 聊天模式」与「远程连接管理已登录设备/在线状态」；
+ *                   可选 bundle 名单去掉 `dsh-deepseek-chat-import` 与 `dsh-client-ui-environment`，
+ *                   新增 `dsh-client-ui-exec-host`（执行主机/目录选择，端侧未启用）；
+ *                 · 性能改进（上游 release notes）：首页/插件页启动、会话初始化与**流式更新**、工作区文件搜索；
+ *                 ⇒ 本次升级重生成上表 + 矩阵，调用代码与能力映射未变（新增端点端侧未接入）。
+ *                 证据：`node tools/gen-compat-endpoints.mjs`（170 端点 / 20 流式 / 15 能力）+
+ *                 `node tools/compat-drift.mjs` 实跑 **exit=0「无漂移」**（期望 170 / 基线 170）。
+ *   0.2.3-alpha.4 —— 端侧当前基线（168 端点，2026-12-12 采集）。相对 0.2.3-alpha.3（167）：**+6 / −5**（净 +1），
+ *                 **5 处端点改名（破坏性）**、零形状/参数变化：
+ *                 · 改名：`session/{openWorkspacePath,canOpenWorkspacePath,workspacePathApplications}` →
+ *                   `desktopFiles/{open,canOpen,applications}`；`session/modelCatalog` → `models/catalog`；
+ *                   `session/initializeDefaultModel` → `models/initializeDefaultModel`；
+ *                 · 新增：`workspace/archiveAllSessions`（工作区「归档所有会话」，ArkTS 侧未接入）；
+ *                 · 影响面已修：`Aliases.ets` 的 `MODEL_CATALOG_ENDPOINT` 改指 `models/catalog`；
+ *                   `gen-compat-endpoints.mjs` 能力表里 `session/modelCatalog`→`models/catalog`、
+ *                   `session/canOpenWorkspacePath`→`desktopFiles/canOpen`；
+ *                 · 另：原子写实现从 `dsh-fs-local` 搬到新包 `dsh-util-file-operations`（pack-core 补丁目标随之上移，不影响契约表）。
+ *                 ⇒ 本次升级重生成上表 + 改上述别名/能力映射，**其余调用代码未动**。
+ *                 证据：`node tools/gen-compat-endpoints.mjs`（168 端点 / 20 流式 / 15 能力）+
+ *                 `node tools/compat-drift.mjs` 实跑 **exit=0「无漂移」**（期望 168 / 基线 168）。
  *   0.2.3-alpha.3 —— 端侧当前基线（167 端点，2026-12-01 采集）。相对 0.2.3-alpha.2（166）：**+1 / −0**，零形状/参数变化：
  *                 · 新增 `subagents/selectModelByUser`（子智能体按用户选择切换模型；alpha.3 新功能面，
  *                   Whale 的 ArkTS 侧未接入 ⇒ 只登记基线，不新增能力映射）；
@@ -142,6 +164,8 @@ export interface VersionCheck {
  *                 `node tools/compat-drift.mjs` 实跑 **exit=0「无漂移」**（期望 167 / 基线 167）。
  */
 const SUPPORTED_VERSIONS: string[] = [
+  '0.3.0-alpha.1',
+  '0.2.3-alpha.4',
   '0.2.3-alpha.3',
   '0.2.3-alpha.2',
   '0.2.2-rc.2',
