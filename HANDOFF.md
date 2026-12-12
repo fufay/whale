@@ -28,7 +28,12 @@
   arch / dead-code / feature-wiring / doc-refs / native-closure 全 exit=0。
 - **已知限制（用户同意先等）**：`dsh-better-sidebar@0.33.0`、`dsh-config-manager@0.13.0`、`dshmarket@1.88.0`
   尚未适配 0.3（具名导出缺失 / 版本范围不含 0.3）⇒ 暂不可用；等作者更新后重装。
-- **发布（待上传→已上传后补读数）**：GitHub / AtomGit release `v1.1.15` + `whale-unsigned.hap`。
+- **发布（2026-12-12，已上传并核对）**：
+  - GitHub <https://github.com/fufay/whale/releases/tag/v1.1.15> —— release id 479070620，资产 id 868158128，
+    357,144,474 B，`digest: sha256:91d57743…` 与本地逐位一致；
+  - AtomGit <https://atomgit.com/Kevin911/whale/releases/tag/v1.1.15> —— 资产 id 429125，357,144,474 B，
+    `digest: sha256:91d57743…` 与本地逐位一致；
+  - 源码已推两端 `main`（`ce9ac2e..5faa441`）；README 下载表已指向 v1.1.15。
 
 ## 0.21 2026-12-12：核心升级 `0.2.3-alpha.4+whale.2` → **`0.3.0-alpha.1+whale.2`**
 
