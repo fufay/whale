@@ -21,7 +21,12 @@
   `fd9a0a1a83ac69a8ed989e4cde496cffcfd4fa00f294ccacb830551f55548197`（120 条目全 STORED、无签名残留；
   `module.json` = 1010016 / 1.1.16、buildMode=release；内嵌容器 `dsh-core-0.3.0-rc.4+whale.1` sha `8a62a42c…` 一致；
   旧件备份 `dist/release/whale-unsigned.hap.1.1.15-bak`）。由 `--build-mode release` 产物去签名重打包而来。
-- **发布（待上传→已上传后补读数）**：GitHub / AtomGit release `v1.1.16` + `whale-unsigned.hap`。
+- **发布（2026-12-21，已上传并核对）**：
+  - GitHub <https://github.com/fufay/whale/releases/tag/v1.1.16> —— release id 490712268，资产 id 914028523，
+    358,221,103 B，`digest: sha256:fd9a0a1a…` 与本地逐位一致；
+  - AtomGit <https://atomgit.com/Kevin911/whale/releases/tag/v1.1.16> —— 资产 id 466388，358,221,103 B，
+    `digest: sha256:fd9a0a1a…` 与本地逐位一致；
+  - 源码已推两端 `main`（`1415b7b..89c6484`，tag `v1.1.16` 指向 `89c6484`）；README 下载表已指向 v1.1.16。
 
 ## 0.23 2026-12-21：核心升级 `0.3.0-alpha.1+whale.2` → **`0.3.0-rc.4+whale.1`**（对齐上游最新 RC）
 
