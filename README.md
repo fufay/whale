@@ -12,7 +12,7 @@ Whale 把 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（
 HAP 内自带 Node 运行时与 dsh 核心树，核心在本机起 Host（默认绑本机局域网地址，无局域网时回落到 `127.0.0.1`），应用内的 ArkWeb 页面加载官方 Web 前端 ——
 **装上即用**，不需要在电脑上常驻任何服务，数据只留在本机应用沙箱内。
 
-> 当前核心：**dsh `0.3.0-alpha.1`**（口径以 `hostcore/core-recipe.json` 为准，当前 `0.3.0-alpha.1+whale.1`）
+> 当前核心：**dsh `0.3.0-rc.4`**（口径以 `hostcore/core-recipe.json` 为准，当前 `0.3.0-rc.4+whale.1`）
 > · 主包名 `com.jwhsoft.whale`（显示名 **WhaleX**）· Node **v26.13.1 / jitless** · Host 绑本机局域网地址（无局域网时回环兜底）
 >
 > 旧包 `whale.jwh.chat`（显示名 Whale）**仅存档、不再更新**；设备上已装的那份保持原样可用。

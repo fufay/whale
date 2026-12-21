@@ -42,6 +42,8 @@
 | D-029 | 2026-12-12 | 端侧启用官方 **插件市场 Discover**（`dsh-experimental-plugin-market-bundle`）与 **会话续跑**（`dsh-session-auto-resume`）两个可选 bundle | 用户评估后明确选择：这是 21 个官方 optional bundle 中端侧真正有意义的两个——前者让用户能浏览/安装插件索引里的插件，后者在 Host 重启后提示续跑被中断的会话（端侧有自建 Host 停止/重启通道，容易中断任务）。同一批新增的 `dsh-client-ui-environment` 在 0.3 已被上游移除/替换为 `exec-host`，端侧无远端执行主机故不启用；`cua-*` 上游只支持 macOS/Windows（不适用）。放弃：继续不启用（失去"插件可自行安装"的主通道）、自建插件市场 UI（官方 bundle 更完整） | `hostcore/profile/ondevice/package.json`（bundles 13 → 15/21）；`hostcore/core-recipe.json` → `0.2.3-alpha.4+whale.2`；`docs/146` 表 A/E；`docs/145` §5.1 |
 | D-030 | 2026-12-12 | 换核兼容策略两条：① **上游移除的 profile 配置键必须在 Host 启动前自动迁移**（`migrateRemovedConfigKeys()`，按 id+key 删除、首次命中整文件备份、幂等）；② **第三方插件依赖的被删包内子路径用核心树 exports 垫片补回**（`patchSessionSubpathExports()`，只在文件存在且 exports 缺失时补，门禁第 21 处） | 0.3.0-alpha.1 首启白屏事故：① 设备 profile 里 carry 保留的 `agent-loop.agents` 被上游改 `z.never()` ⇒ required 插件不激活、Host fatal；② 上游从 0.2.3-alpha.4 起删了 `dsh-session` 的 `./surface`/`./fork` 子路径 ⇒ 用户插件 import 失败。放弃：手工改设备 profile（`files/dsh/home` 0700、hdc 不可写，且下次换核还会重现）、把旧 `surface` 模块整份回移（内部语义函数，风险高）。**边界**：具名导出缺失无法垫（better-sidebar 需要作者更新 0.3 版本）；端侧三类用户插件（better-sidebar/config-manager/dshmarket）暂不可用，用户同意等作者更新 | `hostcore/app/dshm-user-rows.js`（`REMOVED_CONFIG_KEYS`/`migrateRemovedConfigKeys`）、`hostcore/app/main.js`（ensureProfile 调用）、`tools/pack-core.mjs`（`patchSessionSubpathExports`）、`tools/check-core-openharmony-patches.mjs`（⑳ 组，159 passed）、`docs/147` §七、`docs/146` 附注 |
 
+| D-031 | 2026-12-21 | 上游对齐策略：**不等 0.3.0 正式版，按最新 RC 跟随**（本次对齐到 `0.3.0-rc.4`） | 用户 2026-12-21 指示「对齐」并说明 dsh 长时间不会有正式版（“下面就是 0.4.0-alpha 了”）；0.3.0 在 6 天内连出 rc.1–rc.4，无正式版。备选「等正式版」被用户否 | `hostcore/core-recipe.json`、`docs/148`、`docs/146` |
+
 ## 追加格式
 
 ```text

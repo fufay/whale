@@ -132,7 +132,16 @@ export interface VersionCheck {
  *                 ⇒ 本次升级只需重生成上表 + 更新矩阵，**不动调用代码与能力映射**。
  *                 证据：`node tools/gen-compat-endpoints.mjs`（166 端点 / 20 流式 / 15 能力）+
  *                 `node tools/compat-drift.mjs` 实跑 **exit=0「无漂移」**（期望 166 / 基线 166）。
- *   0.3.0-alpha.1 —— 端侧当前基线（170 端点，2026-12-12 采集）。相对 0.2.3-alpha.4（168）：**+2 / −0**，零形状/参数变化：
+ *   0.3.0-rc.4 —— 端侧当前基线（172 端点，2026-12-21 采集）。相对 0.3.0-alpha.1（170）：**+2 / −0**，零形状/参数变化：
+ *                 · 新增 `userQuestions/{holdTimeout,watchTimeout}`（提问卡片超时/等待；ArkTS 未接入）；
+ *                 · 官方功能面：可选 bundle 21 → 19（移除 `dsh-cua-bundle`、`dsh-cua-mcp`；CUA 默认启用，端侧不适用），
+ *                   `dsh` 直接依赖 99 → 98；已启用的 15 个可选 bundle 全部仍在；
+ *                 · rc.2 上游修复旧 profile 中弃用 `agents` 配置导致启动失败（本仓 Host 侧 `migrateRemovedConfigKeys` 仍保留）；
+ *                 · 契约之外：rc.1 起 Cordis 4.2.x、Session/PTC/工具接口等变更（rc.1 notes 为自 0.2.2-rc.5 累计口径）。
+ *                 ⇒ 本次升级重生成上表 + 矩阵，调用代码与能力映射未变（新增端点端侧未接入）。
+ *                 证据：`node tools/gen-compat-endpoints.mjs`（172 端点 / 21 流式 / 15 能力）+
+ *                 `node tools/compat-drift.mjs` 实跑 **exit=0「无漂移」**（期望 172 / 基线 172）。
+ *   0.3.0-alpha.1 —— 端侧历史基线（170 端点，2026-12-12 采集）。相对 0.2.3-alpha.4（168）：**+2 / −0**，零形状/参数变化：
  *                 · 新增 `agentPresets/composed`（预设组合查询）、`terminal/handBack`（终端从用户接管交还 Agent）；
  *                 · 官方功能面变化：新增「DeepSeek 会话导入 + 聊天模式」与「远程连接管理已登录设备/在线状态」；
  *                   可选 bundle 名单去掉 `dsh-deepseek-chat-import` 与 `dsh-client-ui-environment`，
@@ -164,6 +173,7 @@ export interface VersionCheck {
  *                 `node tools/compat-drift.mjs` 实跑 **exit=0「无漂移」**（期望 167 / 基线 167）。
  */
 const SUPPORTED_VERSIONS: string[] = [
+  '0.3.0-rc.4',
   '0.3.0-alpha.1',
   '0.2.3-alpha.4',
   '0.2.3-alpha.3',

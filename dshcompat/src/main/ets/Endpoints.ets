@@ -6,15 +6,15 @@
  *   node tools/gen-compat-endpoints.mjs
  * 漂移检测：node tools/compat-drift.mjs（对当前安装/checkout 的上游重新提取并比对）
  *
- * 采集对象：@deepseek-ai/dsh 0.3.0-alpha.1 · 170 个 endpoint
+ * 采集对象：@deepseek-ai/dsh 0.3.0-rc.4 · 172 个 endpoint
  */
 
 import { ArgsShape, DshCapability, DshEndpoint, UpstreamIdentity } from './CompatTypes';
 
 export const UPSTREAM_IDENTITY: UpstreamIdentity = {
-  corePackage: '0.3.0-alpha.1',
-  capturedAt: '2026-12-12T01:22:29.732Z',
-  endpointCount: 170
+  corePackage: '0.3.0-rc.4',
+  capturedAt: '2026-12-21T04:16:07.795Z',
+  endpointCount: 172
 };
 
 /** 全部 endpoint 调用契约（按 endpoint 名排序） */
@@ -1825,6 +1825,30 @@ export const DSH_ENDPOINTS: DshEndpoint[] = [
     method: 'attachWait',
     shape: ArgsShape.NAMED,
     params: ['agentId', 'callId'],
+    stream: true,
+    cancellable: true,
+    source: '',
+    capability: '',
+    capabilities: []
+  },
+  {
+    id: '@deepseek-ai/dsh-api-remotes#userQuestions/holdTimeout',
+    ns: 'userQuestions',
+    method: 'holdTimeout',
+    shape: ArgsShape.NAMED,
+    params: ['agentId', 'id'],
+    stream: false,
+    cancellable: false,
+    source: '',
+    capability: '',
+    capabilities: []
+  },
+  {
+    id: '@deepseek-ai/dsh-api-remotes#userQuestions/watchTimeout',
+    ns: 'userQuestions',
+    method: 'watchTimeout',
+    shape: ArgsShape.NAMED,
+    params: ['agentId', 'id'],
     stream: true,
     cancellable: true,
     source: '',

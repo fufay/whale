@@ -3,12 +3,24 @@
 > **这是当前状态，不是规则。** 规则看 `AGENTS.md`；决策看 `DECISIONS.md`；细节看 `docs/README.md`。
 > 每次开工先读本文件，收尾必须更新本文件。目标 1–2 页，不写过程流水账。
 
-**最后更新**：2026-12-12
+**最后更新**：2026-12-21
 **仓库**：`Common/whale` · 分支 `main` · 本次 HEAD 以 `git log` 为准（历史已压缩为「自足单体提交 + 后续修复提交」，不再是 §2 记录的 10-24 那批短哈希）
-**工作树**：`git status` 为准；`hostcore/**` 有改动时须 `place-host-app` 同步（本轮未动 hostcore）
-**核心树口径**：以 `hostcore/core-recipe.json` 为准，当前读数 **`0.3.0-alpha.1+whale.2`**（2026-12-12 升 0.3.0-alpha.1，含首启白屏修复，见 §0.21；上一版 alpha.4+插件市场/会话续跑见 §0.20）
+**工作树**：`git status` 为准；`hostcore/**` 有改动时须 `place-host-app` 同步（本轮只改 `hostcore/core-recipe.json`，未动 `hostcore/app/**`；`assert-resfile-sync` 19 件仍同步）
+**核心树口径**：以 `hostcore/core-recipe.json` 为准，当前读数 **`0.3.0-rc.4+whale.1`**（2026-12-21 升 0.3.0-rc.4，见 §0.23；上一版 0.3.0-alpha.1+whale.2 见 §0.21）
 **运行时口径（2026-11-24 起）**：端侧 Node **v26.13.1**（`libnode.so.147`，modules=147 / V8 14.6），见 §0.13 与 `docs/141`
 **签名口径**：开发包默认用 365 天无 ACL 调试 Profile（`dist/signing/dev-profile/whale-dev-debug.p7b`，见 `docs/125` §八）
+
+## 0.23 2026-12-21：核心升级 `0.3.0-alpha.1+whale.2` → **`0.3.0-rc.4+whale.1`**（对齐上游最新 RC）
+
+- **上游**：用户 2026-12-21 指示「对齐」，并说明 dsh 长时间无正式版（“下面就是 0.4.0-alpha 了”）。查 npm：`latest`/`next` = **0.3.0-rc.4**（12-17 20:17 CST），`alpha` 仍 `0.3.0-alpha.1`，0.3.0 正式版未发。上游 6 天内连出 rc.1（12-12）→ rc.2（12-14）→ rc.3（12-16）→ rc.4（12-17）。见 `DECISIONS.md` D-031。
+- **换核**：`coreVersion` → `0.3.0-rc.4+whale.1`；手动 npm install（`@deepseek-ai/*` 386 包）→ `pack-core --skip-install --place-in-app`；**21 处注入零返工**，一次通过。树 255.6 MB / 19,440 文件。
+- **功能面（`docs/146` 已同步）**：可选 bundle 21 → **19**（−`dsh-cua-bundle` −`dsh-cua-mcp`；CUA 改由 `dsh-web-app/cua.patch.yml` 默认接入，但 OHOS 上 `ui-cua` 平台禁用 ⇒ 无 `cuaEnabled` ⇒ CUA 运行时不挂载）；`dsh` 直接依赖 99 → 98；Cordis 4.2.0-alpha.4 → 4.2.1；已启用 15 个可选 bundle 全部仍在，profile **未改**。
+- **契约**：170 → **172（+2 / −0）**：新增 `userQuestions/{holdTimeout,watchTimeout}`（后者流式可取消），零改名/零形状变化；`Endpoints.ets` 重生成（172/21/15）、`CompatIndex.ets` 加 `0.3.0-rc.4` 行并置 SUPPORTED_VERSIONS 首项；`compat-drift` exit=0（172/172）。
+- **契约外**：rc.2 上游修「旧 profile 弃用 `agents` 配置致启动失败」（= `docs/147` §七 的坑）；端侧 `migrateRemovedConfigKeys()` 与 `dsh-session` 子路径垫片（21 处）**均保留**。
+- **产物**：核心容器 `dsh-core-0.3.0-rc.4+whale.1` **87,337,276 B / 24,428 条目**，sha256 `8a62a42c202060f17a6afb3d27e8ce7435637b9457b197eb6d00c004e790ece1`；本机验证件 `whale-verify-1.1.15-vc1010001.hap` **363,807,061 B**，sha256 `8e5f2aaf6ef95d2b5bff6cd984625d51a5740defaa4078b07deca331e26b51db`（121 条目全 STORED；内嵌容器 sha `8a62a42c…` 一致；`module.json` = 1010001 / 1.1.15、buildMode=debug；`libnode.so.147` 在），已 `hdc install -r`（vc 1010001）。
+- **门禁**：补丁 159/0；resfile-core-zip / entrypoints / resfile-sync / parity / compat-drift(172/172) / arch / dead-code / feature-wiring / doc-refs / native-closure / office2pdf / ptc×3 / cli-shim 等全 exit=0。另抽查 4 个**既有红**（与本轮无关，详见 `docs/148` §四）：`check-denial-hints`、`check-tar-extract`、`check-compat-exemption`、`check-worker-jitless`（宿主 Node v26.15.0 报错文案变化）。
+- **验收/未做**：① **已验收**：用户 2026-12-21 12:34 反馈重启后正常；设备核心树已切 `0.3.0-rc.4+whale.1`（12:33 解包），`node-output.log` 无 `startup failed`（唯一 `did not activate` 是既有的 `dsh-better-sidebar@0.33.0` import 失败）；② 三个旧版用户插件仍未升级（0.3 兼容版已有：`dsh-better-sidebar 0.35.1`、`dsh-config-manager 0.17.0`、`dshmarket 1.88.7`，待用户决定）；③ 发布件/版本号未动（`AppScope` 仍 1.1.15/1010015）；本轮改动已提交并推送 AtomGit `main`（未推 GitHub）。
+- **回滚**：recipe 改回 `0.3.0-alpha.1+whale.2` → `pack-core --skip-install --place-in-app` → `build-verify-hap.sh`（旧树仍在 `dist/core/work/`）；`dshcompat` 两文件 `git checkout`。详见 `docs/148` §六。
 
 ## 0.22 2026-12-12：发布 **v1.1.15 / 1010015**（补 alpha.4 + 升 0.3.0-alpha.1 + 首启白屏修复）
 
