@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.jwhsoft.whale",
     "vendor": "whale",
-    "versionCode": 1010015,
-    "versionName": "1.1.15",
+    "versionCode": 1010016,
+    "versionName": "1.1.16",
     "icon": "$media:layered_image",
     "label": "$string:app_name"
   }
